@@ -1,0 +1,6 @@
+[EDUI-Plus]
+; 0 keeps the downstream renderer untouched while still loading the module.
+enabled = 1
+
+; EDUI-Plus requires edloader. Leave this empty to follow edloader.txt.
+next_dll =

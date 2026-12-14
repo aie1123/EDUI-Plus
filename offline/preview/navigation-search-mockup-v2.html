@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ED Navigation Search Mockup v2</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --black: #020403;
+      --panel: rgba(6, 7, 6, .94);
+      --panel-fade: rgba(6, 7, 6, .72);
+      --orange: #ff9700;
+      --orange-hi: #ffb125;
+      --orange-dim: #a96100;
+      --orange-line: rgba(255, 151, 0, .76);
+      --orange-faint: rgba(255, 151, 0, .25);
+      --cyan: #00dce5;
+      --ink: #171006;
+      --muted: #777c78;
+      --font-ui: "Barlow Condensed", "Arial Narrow", "Segoe UI", sans-serif;
+      --font-mono: "Space Mono", "Cascadia Mono", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      min-width: 1120px;
+      color: var(--orange);
+      background:
+        radial-gradient(ellipse at 78% 12%, rgba(0, 150, 153, .19), transparent 22%),
+        radial-gradient(ellipse at 34% 80%, rgba(255, 112, 0, .11), transparent 28%),
+        linear-gradient(120deg, #020302 0%, #111712 50%, #030504 100%);
+      font-family: var(--font-ui);
+      letter-spacing: .055em;
+      overflow-x: auto;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(rgba(255, 151, 0, .025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 151, 0, .018) 1px, transparent 1px);
+      background-size: 54px 54px;
+      mask-image: linear-gradient(to bottom, transparent, black 20%, black 80%, transparent);
+    }
+
+    button, input { font: inherit; }
+
+    button { color: inherit; }
+
+    .page {
+      min-height: 100vh;
+      padding: 30px 42px 44px;
+      display: grid;
+      place-items: center;
+    }
+
+    .mockup-wrap { width: min(1660px, 95vw); }
+
+    .caption {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .caption strong { color: var(--orange); font-weight: 500; }
+
+    .cockpit {
+      position: relative;
+      min-height: 820px;
+      padding: 82px 74px 96px 184px;
+      overflow: hidden;
+      background:
+        linear-gradient(115deg, rgba(14, 21, 17, .77), rgba(3, 5, 4, .98) 42%, rgba(6, 14, 12, .72)),
+        radial-gradient(ellipse at 78% 14%, rgba(93, 144, 126, .18), transparent 25%);
+      border: 1px solid rgba(126, 155, 137, .28);
+      box-shadow: 0 30px 82px rgba(0,0,0,.72), inset 0 0 82px rgba(0,0,0,.7);
+    }
+
+    .cockpit::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(110deg, transparent 0 54%, rgba(255, 151, 0, .055) 65%, transparent 77%);
+      mix-blend-mode: screen;
+    }
+
+    .glass-readout {
+      position: absolute;
+      top: 28px;
+      right: 36px;
+      color: rgba(0, 220, 229, .78);
+      font-size: 12px;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .glass-readout span { color: rgba(255, 151, 0, .85); }
+
+    .navigation-panel {
+      position: relative;
+      min-height: 642px;
+      background: linear-gradient(180deg, rgba(5, 7, 6, .96), rgba(2, 3, 3, .98));
+      border: 1px solid var(--orange-line);
+      box-shadow: 0 0 20px rgba(255, 112, 0, .09), inset 0 0 34px rgba(255, 112, 0, .045);
+      clip-path: polygon(0 0, 97.4% 0, 100% 4.5%, 100% 95.2%, 97.6% 100%, 0 100%);
+    }
+
+    .tabs {
+      height: 70px;
+      display: grid;
+      grid-template-columns: 1.1fr 1fr 1fr 45px 1fr;
+      gap: 2px;
+      border-bottom: 1px solid var(--orange-line);
+      color: var(--orange-dim);
+      font-size: clamp(18px, 1.7vw, 27px);
+      text-transform: uppercase;
+    }
+
+    .tab {
+      display: grid;
+      place-items: center;
+      border-bottom: 1px solid var(--orange-faint);
+    }
+
+    .tab.active {
+      color: var(--ink);
+      background: linear-gradient(90deg, var(--orange), var(--orange-hi));
+      box-shadow: 0 0 22px rgba(255, 143, 0, .2);
+    }
+
+    .tab.target { color: rgba(117, 64, 0, .92); }
+    .tab.arrow { color: var(--orange); font-size: 30px; }
+
+    .summary {
+      min-height: 106px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 20px;
+      padding: 20px 34px 14px;
+      border-bottom: 1px solid var(--orange-faint);
+      text-transform: uppercase;
+    }
+
+    .summary-label { color: var(--orange); font-size: 15px; letter-spacing: .12em; }
+    .summary-name { margin-top: 3px; color: #ffdca0; font-size: 25px; line-height: 1.04; }
+    .route-state { color: var(--orange); text-align: center; font-size: 17px; letter-spacing: .13em; }
+
+    .summary-side {
+      color: var(--orange-dim);
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: .03em;
+    }
+
+    .content {
+      display: grid;
+      grid-template-columns: 186px minmax(0, 1fr);
+      min-height: 466px;
+    }
+
+    .utility-rail {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 18px 12px 20px;
+      border-right: 1px solid var(--orange-faint);
+    }
+
+    .utility-pair {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .utility-button {
+      position: relative;
+      min-height: 96px;
+      display: grid;
+      place-items: center;
+      align-content: center;
+      gap: 8px;
+      padding: 8px 7px;
+      border: 1px solid transparent;
+      color: var(--orange);
+      background: rgba(255, 151, 0, .028);
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: background .14s ease, color .14s ease, border-color .14s ease, box-shadow .14s ease;
+    }
+
+    .utility-button:hover,
+    .utility-button:focus-visible,
+    .utility-button.focused {
+      color: var(--ink);
+      border-color: var(--orange);
+      background: linear-gradient(180deg, var(--orange-hi), var(--orange));
+      box-shadow: 0 0 16px rgba(255, 151, 0, .18);
+      outline: none;
+    }
+
+    .utility-button svg { width: 37px; height: 37px; }
+
+    .button-label { font-size: 13px; letter-spacing: .1em; }
+
+    .utility-pair .utility-button {
+      padding: 0;
+      gap: 9px;
+      grid-template-rows: auto 1fr;
+      border: none;
+      background: transparent;
+      box-shadow: none;
+    }
+    .utility-pair .button-label { justify-self: start; color: var(--orange); }
+    .utility-pair .utility-button svg {
+      width: 100%;
+      height: 72px;
+      padding: 10px;
+      background: rgba(255, 111, 0, .13);
+    }
+    .utility-pair .utility-button:is(:hover, :focus-visible, .focused) svg {
+      background: var(--orange);
+      color: var(--ink);
+    }
+
+    .map-buttons {
+      width: 100%;
+      display: grid;
+      gap: 14px;
+      margin-top: auto;
+    }
+
+    .map-button { min-height: 82px; }
+    .map-button .button-label { font-size: 13px; }
+
+    .list-area { min-width: 0; padding: 18px 28px 0; }
+
+    .list-heading {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 140px;
+      align-items: end;
+      min-height: 43px;
+      border-bottom: 1px solid var(--orange-faint);
+      color: var(--orange);
+      font-size: 16px;
+      text-transform: uppercase;
+    }
+
+    .list-heading .location { padding-left: 15px; }
+    .list-heading .distance { text-align: right; }
+
+    .location-list { max-height: 387px; overflow-y: auto; border-bottom: 1px solid var(--orange-faint); }
+
+    .location-row {
+      width: 100%;
+      min-height: 43px;
+      display: grid;
+      grid-template-columns: 44px 44px minmax(0, 1fr) 140px;
+      align-items: center;
+      padding: 0;
+      border: 0;
+      border-bottom: 1px solid rgba(255, 151, 0, .12);
+      color: var(--orange);
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      text-transform: uppercase;
+      transition: background .13s ease, color .13s ease;
+    }
+
+    .location-row:hover,
+    .location-row.focused,
+    .location-row.selected {
+      color: var(--ink);
+      background: linear-gradient(90deg, var(--orange-hi), var(--orange));
+    }
+
+    .row-icon, .row-kind { text-align: center; font-size: 18px; }
+    .row-kind { color: var(--cyan); }
+    .selected .row-kind, .focused .row-kind { color: var(--ink); }
+
+    .row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+    .row-distance { padding-right: 8px; text-align: right; font-family: var(--font-mono); font-size: 13px; }
+
+    .bottom-hints {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      justify-content: center;
+      gap: 32px;
+      min-height: 42px;
+      padding-top: 13px;
+      border-top: 1px solid var(--orange-faint);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: .03em;
+      text-transform: uppercase;
+    }
+
+    .bottom-hints strong { color: var(--orange); font-weight: 400; }
+
+    .modal-backdrop {
+      position: absolute;
+      z-index: 10;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 28px 120px;
+      background: rgba(0, 0, 0, .66);
+    }
+
+    .modal-backdrop[hidden] { display: none; }
+
+    .search-modal {
+      width: min(900px, 100%);
+      max-height: 92%;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      overflow: hidden;
+      background: rgba(5, 6, 5, .98);
+      border: 1px solid var(--orange);
+      box-shadow: 0 0 30px rgba(255, 112, 0, .18), 0 18px 55px rgba(0, 0, 0, .72);
+      animation: modal-in .15s ease-out both;
+    }
+
+    @keyframes modal-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: scale(1); } }
+
+    .modal-title {
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--orange-line);
+      color: var(--orange);
+      font-size: 25px;
+      text-transform: uppercase;
+    }
+
+    .modal-input-row {
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      min-height: 64px;
+      margin: 12px 14px 0;
+      padding: 0 18px;
+      color: var(--ink);
+      background: linear-gradient(90deg, var(--orange-hi), var(--orange));
+    }
+
+    .modal-input-row svg { width: 25px; height: 25px; }
+
+    .modal-input {
+      width: 100%;
+      border: 0;
+      outline: 0;
+      color: var(--ink);
+      background: transparent;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      font-size: 21px;
+    }
+
+    .modal-input::placeholder { color: rgba(23, 16, 6, .55); }
+
+    .modal-input-hint { font-family: var(--font-mono); font-size: 10px; letter-spacing: .02em; }
+
+    .result-list {
+      min-height: 210px;
+      max-height: 376px;
+      overflow: auto;
+      padding: 12px 14px;
+    }
+
+    .result-row {
+      width: 100%;
+      min-height: 44px;
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr) 120px;
+      align-items: center;
+      gap: 10px;
+      padding: 0 14px;
+      border: 1px solid transparent;
+      color: var(--orange);
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      text-transform: uppercase;
+    }
+
+    .result-row:hover,
+    .result-row.focused {
+      color: var(--ink);
+      border-color: var(--orange);
+      background: linear-gradient(90deg, var(--orange-hi), var(--orange));
+      outline: none;
+    }
+
+    .result-kind { color: var(--cyan); text-align: center; font-size: 18px; }
+    .focused .result-kind { color: var(--ink); }
+    .result-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
+    .result-meta { text-align: right; font-family: var(--font-mono); font-size: 11px; }
+
+    .modal-empty { padding: 20px 14px; color: var(--muted); font-size: 14px; text-transform: uppercase; }
+
+    .modal-back {
+      min-height: 50px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      border-top: 1px solid var(--orange-faint);
+      color: var(--orange);
+      font-size: 15px;
+      text-transform: uppercase;
+    }
+
+    .status-line {
+      position: absolute;
+      left: 32px;
+      bottom: 18px;
+      z-index: 2;
+      color: rgba(0, 220, 229, .64);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: .03em;
+    }
+
+    @media (max-width: 1260px) {
+      .page { padding: 20px; }
+      .cockpit { padding-left: 100px; padding-right: 42px; }
+      .content { grid-template-columns: 160px minmax(0, 1fr); }
+      .bottom-hints { gap: 16px; font-size: 9px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="mockup-wrap" aria-labelledby="mockup-title">
+      <div class="caption">
+        <span id="mockup-title"><strong>EDUI-Plus</strong> / PANEL 1 · NAVIGATION</span>
+        <span id="source">Sample locations</span>
+      </div>
+
+      <div class="cockpit">
+        <div class="glass-readout"><span>FLAT UI MOCKUP</span> · WASD / SPACE / BACKSPACE</div>
+
+        <section class="navigation-panel" tabindex="-1" aria-label="Navigation panel mockup">
+          <nav class="tabs" aria-label="Panel tabs">
+            <button class="tab active" type="button" data-focusable data-x="2" data-y="0">Navigation</button>
+            <button class="tab" type="button" data-focusable data-x="3" data-y="0">Transactions</button>
+            <button class="tab" type="button" data-focusable data-x="4" data-y="0">Contacts</button>
+            <button class="tab arrow" type="button" data-focusable data-x="5" data-y="0" aria-label="More tabs">›</button>
+            <button class="tab target" type="button" data-focusable data-x="6" data-y="0">Target</button>
+          </nav>
+
+          <header class="summary">
+            <div>
+              <div class="summary-label">◆ System</div>
+              <div class="summary-name">Shinrarta<br>Dezhra System</div>
+            </div>
+            <div class="route-state">No route set</div>
+            <div class="summary-side">Panel 1<br>Navigation</div>
+          </header>
+
+          <div class="content">
+            <aside class="utility-rail" aria-label="Navigation actions">
+              <div class="utility-pair">
+                <button class="utility-button" type="button" data-action="filters" data-focusable data-x="0" data-y="1" aria-label="Set filters">
+                  <span class="button-label">Set filters</span>
+                  <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <path d="M7 9h4M16 9h17M7 19h4M16 19h17M7 29h4M16 29h17"></path>
+                    <path d="M7 9h0M7 19h0M7 29h0" stroke-width="6" stroke-linecap="square"></path>
+                  </svg>
+                </button>
+                <template id="search-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" aria-hidden="true">
+                    <circle cx="10.4" cy="10.4" r="6.1"></circle>
+                    <path d="m15 15 5 5"></path>
+                  </svg>
+                </template>
+              </div>
+
+              <div class="map-buttons">
+                <button class="utility-button map-button" type="button" data-focusable data-x="0" data-y="14" aria-label="Galaxy map">
+                  <span class="button-label">Galaxy map</span>
+                  <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M20 5c8 0 14 6 14 14 0 10-9 16-14 16S6 29 6 19C6 11 12 5 20 5Z"></path>
+                    <path d="M20 11c5 0 9 4 9 9 0 5-4 9-9 9-4 0-8-4-8-9 0-5 3-9 8-9Z"></path>
+                    <circle cx="20" cy="20" r="2.4" fill="currentColor" stroke="none"></circle>
+                  </svg>
+                </button>
+                <button class="utility-button map-button" type="button" data-focusable data-x="0" data-y="15" aria-label="System map">
+                  <span class="button-label">System map</span>
+                  <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="20" cy="20" r="4"></circle>
+                    <circle cx="20" cy="20" r="11"></circle>
+                    <circle cx="20" cy="20" r="17"></circle>
+                    <path d="M20 1v8M20 31v8M1 20h8M31 20h8"></path>
+                  </svg>
+                </button>
+              </div>
+            </aside>
+
+            <section class="list-area" aria-label="Location list">
+              <div class="list-heading"><div class="location">Location</div><div class="distance">Distance</div></div>
+              <div id="locationList" class="location-list">
+                <button class="location-row selected" type="button" data-focusable data-x="2" data-y="2" data-name="Shinrarta Dezhra" data-distance="25.3 Mm">
+                  <span class="row-icon">✦</span><span class="row-kind">◆</span><span class="row-name">Shinrarta Dezhra</span><span class="row-distance">25.3 Mm</span>
+                </button>
+                <button class="location-row" type="button" data-focusable data-x="2" data-y="3" data-name="Founders World" data-distance="794 m">
+                  <span class="row-icon">◯</span><span class="row-kind">◌</span><span class="row-name">Founders World</span><span class="row-distance">794 m</span>
+                </button>
+                <button class="location-row" type="button" data-focusable data-x="2" data-y="4" data-name="Jameson Memorial" data-distance="258 ls">
+                  <span class="row-icon">◎</span><span class="row-kind">◆</span><span class="row-name">Jameson Memorial</span><span class="row-distance">258 ls</span>
+                </button>
+                <button class="location-row" type="button" data-focusable data-x="2" data-y="5" data-name="Shinrarta Dezhra A 2" data-distance="258 ls">
+                  <span class="row-icon">◉</span><span class="row-kind">◌</span><span class="row-name">Shinrarta Dezhra A 2</span><span class="row-distance">258 ls</span>
+                </button>
+                <button class="location-row" type="button" data-focusable data-x="2" data-y="6" data-name="Henry Botanical Holdings" data-distance="258 ls">
+                  <span class="row-icon">▣</span><span class="row-kind">◆</span><span class="row-name">Henry Botanical Holdings</span><span class="row-distance">258 ls</span>
+                </button>
+                <button class="location-row" type="button" data-focusable data-x="2" data-y="7" data-name="Qi Cultivation Biome" data-distance="258 ls">
+                  <span class="row-icon">▣</span><span class="row-kind">◆</span><span class="row-name">Qi Cultivation Biome</span><span class="row-distance">258 ls</span>
+                </button>
+                <button class="location-row" type="button" data-focusable data-x="2" data-y="8" data-name="Sirko Horticultural Garden" data-distance="258 ls">
+                  <span class="row-icon">▣</span><span class="row-kind">◆</span><span class="row-name">Sirko Horticultural Garden</span><span class="row-distance">258 ls</span>
+                </button>
+                <button class="location-row" type="button" data-focusable data-x="2" data-y="9" data-name="Malers Works" data-distance="298 ls">
+                  <span class="row-icon">▥</span><span class="row-kind">◆</span><span class="row-name">Malers Works</span><span class="row-distance">298 ls</span>
+                </button>
+                <button class="location-row" type="button" data-focusable data-x="2" data-y="10" data-name="Shinrarta Dezhra A 1" data-distance="298 ls">
+                  <span class="row-icon">◉</span><span class="row-kind">◌</span><span class="row-name">Shinrarta Dezhra A 1</span><span class="row-distance">298 ls</span>
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <div id="searchBackdrop" class="modal-backdrop" hidden>
+            <section class="search-modal" role="dialog" aria-modal="true" aria-labelledby="searchTitle">
+              <div id="searchTitle" class="modal-title">Search navigation</div>
+              <div class="modal-input-row">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                  <circle cx="10.4" cy="10.4" r="6.1"></circle>
+                  <path d="m15 15 5 5"></path>
+                </svg>
+                <input id="searchInput" class="modal-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type location, body or station" aria-label="Search navigation">
+                <span class="modal-input-hint">TYPE / TAB</span>
+              </div>
+              <div id="resultList" class="result-list" role="listbox" aria-label="Search results"></div>
+              <div class="modal-back">Back &nbsp; <span style="font-family: var(--font-mono); font-size: 10px;">BACKSPACE / B</span></div>
+            </section>
+          </div>
+
+          <div class="bottom-hints">
+            <span><strong>WASD / D-PAD</strong> MOVE</span>
+            <span><strong>SPACE / A</strong> SELECT</span>
+            <span><strong>BACKSPACE / B</strong> BACK</span>
+            <span><strong>ENTER</strong> SEARCH</span>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <!-- journal-snapshot -->
+  <script>
+    (() => {
+      const panel = document.querySelector('.navigation-panel');
+      const searchBackdrop = document.getElementById('searchBackdrop');
+      const searchInput = document.getElementById('searchInput');
+      const resultList = document.getElementById('resultList');
+      const journal = document.getElementById('journal');
+      if (journal) {
+        const { system, locations } = JSON.parse(journal.textContent);
+        const list = document.getElementById('locationList');
+        const template = list.firstElementChild;
+        document.querySelector('.summary-name').textContent = system + ' System';
+        document.querySelector('.route-state').textContent = locations.length + ' locations';
+        document.querySelector('.list-heading .distance').textContent = 'Type';
+        document.getElementById('source').textContent = 'Journal snapshot';
+        const icons = { Star: '✦', Body: '◯', Planet: '◯', Station: '◎', Outpost: '▣', Carrier: '▥' };
+        list.replaceChildren();
+        locations.forEach(({ name, kind }, index) => {
+          const row = template.cloneNode(true);
+          row.classList.toggle('selected', index === 0);
+          row.dataset.y = String(index + 2);
+          row.dataset.name = name;
+          row.dataset.distance = kind;
+          row.querySelector('.row-icon').textContent = icons[kind] || '◇';
+          row.querySelector('.row-name').textContent = name;
+          row.querySelector('.row-distance').textContent = kind;
+          list.appendChild(row);
+        });
+      }
+      const filters = document.querySelector('[data-action="filters"]');
+      const search = filters.cloneNode(true);
+      search.dataset.action = 'search';
+      search.dataset.y = String(Number(filters.dataset.y) + 1);
+      search.setAttribute('aria-label', 'Search locations');
+      search.querySelector('.button-label').textContent = 'Search';
+      search.querySelector('svg').replaceWith(document.getElementById('search-icon').content.cloneNode(true));
+      filters.after(search);
+      const focusables = [...document.querySelectorAll('[data-focusable]')];
+      const locationRows = [...document.querySelectorAll('.location-row')];
+      const items = locationRows.map((row) => ({
+        name: row.dataset.name,
+        distance: row.dataset.distance,
+        icon: row.querySelector('.row-kind').textContent,
+        row
+      }));
+
+      let mode = 'main';
+      let focused = focusables.find((item) => item.classList.contains('selected')) || focusables[0];
+      let resultFocused = 0;
+
+      const setFocused = (next) => {
+        if (!next) return;
+        focusables.forEach((item) => item.classList.remove('focused'));
+        focused = next;
+        focused.classList.add('focused');
+        focused.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      };
+
+      const candidatesInDirection = (direction) => {
+        const currentX = Number(focused.dataset.x);
+        const currentY = Number(focused.dataset.y);
+        return focusables
+          .filter((item) => item !== focused)
+          .map((item) => ({
+            item,
+            x: Number(item.dataset.x),
+            y: Number(item.dataset.y)
+          }))
+          .filter((candidate) => {
+            if (direction === 'up') return candidate.y < currentY;
+            if (direction === 'down') return candidate.y > currentY;
+            if (direction === 'left') return candidate.x < currentX;
+            return candidate.x > currentX;
+          })
+          .sort((a, b) => {
+            const primaryA = direction === 'up' || direction === 'down' ? Math.abs(a.y - currentY) : Math.abs(a.x - currentX);
+            const primaryB = direction === 'up' || direction === 'down' ? Math.abs(b.y - currentY) : Math.abs(b.x - currentX);
+            const crossA = direction === 'up' || direction === 'down' ? Math.abs(a.x - currentX) : Math.abs(a.y - currentY);
+            const crossB = direction === 'up' || direction === 'down' ? Math.abs(b.x - currentX) : Math.abs(b.y - currentY);
+            return primaryA - primaryB || crossA - crossB;
+          });
+      };
+
+      const moveMain = (direction) => {
+        if (focused.closest('.utility-rail') && (direction === 'up' || direction === 'down')) {
+          const rail = [...document.querySelectorAll('.utility-rail [data-focusable]')];
+          const next = rail[rail.indexOf(focused) + (direction === 'up' ? -1 : 1)];
+          if (next || direction === 'down') return setFocused(next);
+        }
+        const next = candidatesInDirection(direction)[0];
+        if (next) setFocused(next.item);
+      };
+
+      const renderResults = () => {
+        const words = searchInput.value.trim().toLowerCase().split(/\s+/);
+        const matches = items.filter((item) => words.every(word => item.name.toLowerCase().includes(word)));
+        resultList.innerHTML = '';
+        resultFocused = Math.min(resultFocused, Math.max(0, matches.length - 1));
+
+        if (!matches.length) {
+          resultList.innerHTML = '<div class="modal-empty">No matching locations</div>';
+          return matches;
+        }
+
+        matches.forEach((item, index) => {
+          const result = document.createElement('button');
+          result.type = 'button';
+          result.className = `result-row${index === resultFocused ? ' focused' : ''}`;
+          result.dataset.resultIndex = String(index);
+          for (const [kind, value] of [['kind', item.icon], ['name', item.name], ['meta', item.distance]]) {
+            const span = document.createElement('span');
+            span.className = 'result-' + kind;
+            span.textContent = value;
+            result.appendChild(span);
+          }
+          result.addEventListener('click', () => chooseResult(item));
+          resultList.appendChild(result);
+        });
+        return matches;
+      };
+
+      const chooseResult = (item) => {
+        locationRows.forEach((row) => row.classList.remove('selected'));
+        item.row.classList.add('selected');
+        closeSearch();
+        setFocused(item.row);
+      };
+
+      const openSearch = () => {
+        mode = 'search';
+        searchBackdrop.hidden = false;
+        searchInput.value = '';
+        resultFocused = 0;
+        renderResults();
+        searchInput.focus();
+      };
+
+      const closeSearch = () => {
+        mode = 'main';
+        searchBackdrop.hidden = true;
+        searchInput.blur();
+        panel.focus({ preventScroll: true });
+      };
+
+      const moveResult = (delta) => {
+        const results = [...resultList.querySelectorAll('.result-row')];
+        if (!results.length) return;
+        resultFocused = Math.max(0, Math.min(results.length - 1, resultFocused + delta));
+        results.forEach((item, index) => item.classList.toggle('focused', index === resultFocused));
+        results[resultFocused].scrollIntoView({ block: 'nearest' });
+      };
+
+      const activate = () => {
+        if (mode === 'search') {
+          const results = [...resultList.querySelectorAll('.result-row')];
+          if (results[resultFocused]) results[resultFocused].click();
+          return;
+        }
+        if (focused.dataset.action === 'search') {
+          openSearch();
+          return;
+        }
+        if (focused.dataset.action === 'filters') {
+          document.querySelector('[data-action="filters"]').classList.add('focused');
+          return;
+        }
+        if (focused.classList.contains('location-row')) {
+          locationRows.forEach((row) => row.classList.remove('selected'));
+          focused.classList.add('selected');
+        }
+      };
+
+      const back = () => {
+        if (mode === 'search') {
+          if (searchInput.value) {
+            searchInput.value = searchInput.value.slice(0, -1);
+            renderResults();
+          } else {
+            closeSearch();
+          }
+          return;
+        }
+        setFocused(document.querySelector('[data-action="filters"]'));
+      };
+
+      const handleKey = (event) => {
+        if (event.isComposing) return;
+        const key = event.key.toLowerCase();
+        const typing = mode === 'search' && document.activeElement === searchInput;
+        if (mode === 'search' && key === 'tab') {
+          event.preventDefault();
+          if (typing && resultList.firstElementChild?.matches('button')) searchInput.blur();
+          else searchInput.focus();
+          return;
+        }
+
+        if (mode === 'search' && typing) {
+          if (key === 'arrowdown') { event.preventDefault(); searchInput.blur(); moveResult(1); return; }
+          if (key === 'arrowup') { event.preventDefault(); searchInput.blur(); moveResult(-1); return; }
+          if (key === 'enter') { event.preventDefault(); activate(); return; }
+          if (key === ' ') { return; }
+          if (key === 'escape') { event.preventDefault(); closeSearch(); return; }
+          if (key === 'backspace' && !searchInput.value) { event.preventDefault(); back(); return; }
+          return;
+        }
+
+        if (key === 'w' || key === 'arrowup') { event.preventDefault(); mode === 'search' ? moveResult(-1) : moveMain('up'); return; }
+        if (key === 's' || key === 'arrowdown') { event.preventDefault(); mode === 'search' ? moveResult(1) : moveMain('down'); return; }
+        if (key === 'a' || key === 'arrowleft') { event.preventDefault(); if (mode === 'main') moveMain('left'); return; }
+        if (key === 'd' || key === 'arrowright') { event.preventDefault(); if (mode === 'main') moveMain('right'); return; }
+        if (key === ' ' || key === 'enter') { event.preventDefault(); activate(); return; }
+        if (key === 'escape' && mode === 'search') { event.preventDefault(); closeSearch(); return; }
+        if (key === 'backspace' || key === 'escape') { event.preventDefault(); back(); }
+      };
+
+      const lastGamepad = new Map();
+      const pollGamepad = () => {
+        const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+        const pad = pads[0];
+        if (pad) {
+          const edge = (button, stick = false) => {
+            const now = Boolean(pad.buttons[button]?.pressed) || stick;
+            const previous = lastGamepad.get(button) || false;
+            lastGamepad.set(button, now);
+            return now && !previous;
+          };
+          if (edge(12, pad.axes[1] < -.55)) mode === 'search' ? moveResult(-1) : moveMain('up');
+          if (edge(13, pad.axes[1] > .55)) mode === 'search' ? moveResult(1) : moveMain('down');
+          if (edge(14, pad.axes[0] < -.55) && mode === 'main') moveMain('left');
+          if (edge(15, pad.axes[0] > .55) && mode === 'main') moveMain('right');
+          if (edge(0)) activate();
+          if (edge(1)) back();
+        } else lastGamepad.clear();
+        requestAnimationFrame(pollGamepad);
+      };
+
+      document.addEventListener('keydown', handleKey);
+      searchInput.addEventListener('input', () => { resultFocused = 0; renderResults(); });
+      focusables.forEach((item) => item.addEventListener('click', () => {
+        setFocused(item);
+        if (item.dataset.action === 'search') openSearch();
+      }));
+
+      setFocused(focused);
+      pollGamepad();
+    })();
+  </script>
+</body>
+</html>

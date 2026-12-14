@@ -1,0 +1,66 @@
+name: Player test report / 玩家测试反馈
+description: Report a reproducible issue with the EDUI-Plus test build / 提交 EDUI-Plus 实测问题
+title: "[Test report] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        EDUI-Plus requires edloader. Do not attach full logs, Journals, dumps, screenshots with personal data, or game assets. Share only relevant sanitized log lines.
+        EDUI-Plus 必须配合 edloader 使用。请勿附带完整日志、Journal、崩溃转储、含个人信息的截图或游戏资源，只分享清理过的相关日志行。
+  - type: input
+    id: version
+    attributes:
+      label: EDUI-Plus version / 插件版本
+      placeholder: 0.3.11
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game version and build / 游戏版本与构建号
+      placeholder: Odyssey 4.5.0.0 (r337337/r0)
+    validations:
+      required: true
+  - type: input
+    id: loader
+    attributes:
+      label: edloader version / edloader 版本
+    validations:
+      required: true
+  - type: input
+    id: display
+    attributes:
+      label: Resolution, aspect ratio and FOV / 分辨率、宽高比与 FOV
+      placeholder: 2560x1440, 16:9, FOV 60
+    validations:
+      required: true
+  - type: input
+    id: input
+    attributes:
+      label: Input device / 输入设备
+      placeholder: Keyboard and mouse / Xbox controller
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Other UI or graphics plugins / 其他 UI 或画面插件
+      placeholder: edworld, ED-UP, EDBF, ReShade, or none
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps / 复现步骤
+      placeholder: Steps to reproduce the issue
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result / 预期与实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant sanitized log lines / 清理后的相关日志行
+      description: Remove personal paths and commander names. Never upload a complete log.

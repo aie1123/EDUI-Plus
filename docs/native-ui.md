@@ -1,0 +1,136 @@
+# EDUI-Plus 怎样给原生导航面板添加控件
+
+以 Odyssey 4.5.0.0（r337337/r0）的 1 号面板为例。**注册发生在游戏创建 `LocationPanelNew` 时。** EDUI-Plus 在该面板的 ActionScript 3（AS3）构造流程中创建独立的 `Button`，加入现有 `VBox` 并绑定选择事件。游戏的 Scaleform GFx 负责绘制、黄色焦点和布局。edloader 负责加载 DLL，DLL 负责在游戏读取面板时提供修改后的资源。
+
+<a id="native-controls"></a>
+
+## 控件注册
+
+日常改控件从 [patch_scaleform.py](../tools/patch_scaleform.py) 开始。脚本将源代码修改应用到 FFDec 刚导出的 AS3 上。构建后查看 `build/native-package/verified.as`，这是从最终压缩文件重新导出的面板。直接修改该文件不会进入下一次构建。
+
+本机原始 AS3 参考目录是 `build/references/nav-source/scripts/`。对照 `components/panels/LocationPanelNew.as` 找插入点，查 `styles/CockpitExternalStyle.as` 看样式默认值，查 `core/skins/AbstractTextAreaSkin.as` 看编辑器如何锁定与释放焦点。目录属于本地缓存，游戏更新后以新原件重新导出的内容为准。
+
+### 沿用现有面板增加同级按钮
+
+1. **确认目标。** 用同一界面中的多个动作交叉核对。驾驶舱导航同时具有 `SelectFilters`、`LocationSelected` 和 `ShowSystemMap`。在原始 AS3 找到 `filtersbtn` 的声明、创建、父容器、样式和事件绑定，确认这五处属于同一个类。其他同名筛选功能的区分见 [README 的事件对照](../README.md#native-interface-findings)。
+2. **创建一次。** 在 `LocationPanelNew` 声明独立字段，在 `createAndAddChildren()` 实例化。按下方顺序把标签和按钮插入原 `navContainer`。保留 `clearbtn` 的条件显示和原有弹性间隔。切页、重开和刷新数据都应复用已有实例。
+3. **复用外观。** 在 `setupWidthsAndHeights()` 和 `setupStyles()` 跟随相邻按钮设置尺寸与样式。图标来自当前 GFx 已有的符号。检查标签在图标上方，原按钮的尺寸、点击区域与动作保持不变。
+4. **接入动作。** 在 `init()` 为新按钮单独监听 `ButtonEvent.SELECT`。界面内行为由 AS3 处理。需要游戏执行的操作应先确认原面板已有的事件与参数。搜索结果沿用 `LocationSelected` 和地点原始 ID。完成时用键盘与手柄分别验证可进入、可返回、可重复打开。
+
+下列片段按生命周期合并展示 SEARCH 的接入点，实际修改放回对应方法。原有的 `addChild` 调用只用于标明前后位置。
+
+```actionscript
+// createAndAddChildren()
+this.searchLabel = new Label();
+this.searchButton = new Button();
+this.navContainer.addChild(this.filtersbtn);
+this.navContainer.addChild(this.clearbtn); // 有筛选时显示 ×，隐藏时不占位
+this.navContainer.addChild(this.searchLabel);
+this.navContainer.addChild(this.searchButton);
+
+// setupStyles()
+this.searchButton.style = "locationPanelNavButtonStyle";
+this.searchButton.setStyle("iconPaddingLeft",20);
+this.searchButton.setStyle("iconPaddingRight",20);
+
+// init()
+this.searchLabel.text = "SEARCH";
+this.searchLabel.notranslate = true;
+this.searchButton.icon = "icons.Search_16px";
+this.searchButton.addEventListener(ButtonEvent.SELECT,this.onSearchButtonSelect);
+```
+
+**只改图标大小时**，原样式使用等比适配。100×60 的按钮两侧各留 30 时，图标可用宽度为 40。SEARCH 单独将两侧留白减到 20，可用区域变成 60×60。实际图形还受素材内边距影响。这些数值属于面板坐标，避免按截图像素或 FOV 换算。
+
+### 搜索框与焦点
+
+`locationsHeader` 同时包含地点名和距离。搜索时只隐藏 `headerLocationsLabel`，原生 `InputField` 占左侧 70%。`headerDistanceLabel` 保持右对齐和本地化。键鼠打开 SEARCH 时只显示输入框。
+
+1. `onSearchButtonSelect` 显示字段，使用 `FocusManager` 和原生 `InputFieldSkin.beginSearchEditing()` 进入编辑。
+2. `onSearchInputMode` 调用 `GetGenericParam("EDUI-Plus.Search.Open")`。DLL 在本机游戏窗口的消息线程注册 `WH_GETMESSAGE`，使用当前布局将键盘消息转为字符或编辑命令。只在搜索编辑和游戏前台时入队。DLL 将匹配的消息交给搜索框消费，日志记录打开请求、捕获结果、首次读取，以及首个字符是否到达和交给文本框。
+3. `onSearchFrame` 读取队列，`processSearchCharacter` 将字符插入当前选区。查询转大写，最多 80 个字符。Backspace 删除光标前的字符，空框时返回 SEARCH。Enter 进入有匹配项的结果列表。Esc 返回 SEARCH。
+4. `endSearchCapture` 结束会话并清空队列。字段失焦、界面关闭或 DLL 停止收到帧更新也会结束捕获。DLL 核验游戏可执行文件摘要、资源查找函数指令签名，并验证内存中原件及重建结果的摘要。
+5. XInput 手柄在编辑时触发游戏的上方向动作可打开原生选字按钮。选字行沿用 `HBox` 的焦点规则和 `ButtonEvent.SELECT`。左右移动、上换页、下进入结果。
+
+搜索的打开、输入、筛选和关闭逻辑位于 [search_panel.as.inc](../src/features/navigation_search/search_panel.as.inc)，窗口消息与队列位于 [search_keyboard.cpp](../src/features/navigation_search/search_keyboard.cpp)。编辑期间成对发送 `TextInputBegin` 与 `TextInputEnd`，让游戏进入和退出打字状态。只有 DLL 未接通时才监听 `SetInputText` 和字段按键回调。Odyssey 4.5.0.0 的驾驶舱 `TextInputBegin` 读取 `[当前文本,false,false]` 三项。0.3.3 传入地图的双参数形式时在第三项崩溃，回读测试会核对数量和类型。
+
+### 地点数据与选择
+
+在 `updateLocationList()` 把当前 `destinationData.destinationList` 传给 `filteredDestinations()`。查询去除首尾空白，按 `label` 忽略大小写匹配子串。每次使用游戏最新列表，保留已有筛选与原始行对象。空查询恢复当前集合，零结果显示原生空状态。
+
+选中时先保存行的 `id`，关闭搜索并在恢复后的列表中按 ID 找回焦点，再按原事件协议通知游戏。用同名地点和非首行结果验证选中对象。Journal 与 HTML 预览只用于离线参考。
+
+### 迁移到其他界面
+
+先确认目标 GFx 资源名、控件类、父容器、已有动作和退出时机。当前运行库只接受 `CockpitExternalPanel:gfx`。若目标属于另一个资源，例如空间站市场，先单独确认其资源和数据来源，再为它建立独立的原件校验、补丁与回读测试。导航面板的类名、数据字段和事件只能作为查找线索。
+
+## 资源如何进入游戏
+
+1. [build_panel_resource.py](../tools/build_panel_resource.py) 校验本机 `build/stock.cfx` 的 SHA-256，解压 Scaleform 资源，只导出目标面板与输入框皮肤。补丁的文本锚点必须恰好命中一次。
+2. FFDec 导入修改后的脚本。构建器核对 DoABC 字节码块以外的标签，保留原版尾部数据和 CFX 版本，只压缩文件头之后的正文。重新解压回读后，在开发机构建目录输出参考 CFX、`panel_delta.h` 和 `verified.as`。只有二进制差分编入 DLL。
+3. [proxy.cpp](../src/plugin/proxy.cpp) 转发设备创建，[runtime.cpp](../src/runtime/runtime.cpp) 执行初始化。启用时，[scaleform_resource_patch.cpp](../src/scaleform/scaleform_resource_patch.cpp) 校验当前游戏可执行文件，确认资源查找函数唯一且位置符合预期，再通过 MinHook 接入资源查找。
+4. `hook_find_resource` 先调用原函数，再匹配目标资源全名。通过检查后，`replace_movie` 在内存中用本机原件重建修改后的面板，确认可写范围和容量后，放入游戏拥有的缓冲区并更新长度。原指针仍由游戏管理，已替换的内容可重复识别。若校验或重建失败，原界面保持不变。游戏磁盘文件不会被修改。
+
+产物使用静态链接的 libdeflate 在进程内重建资源，不向玩家附带完整 CFX。玩家安装时只需要 `EDUI-Plus.dll`，并须预先安装 edloader。差分仍源自本机游戏资源。DLL 仅不含完整面板的事实不等于自动获得发行游戏内容的许可，正式公开前须由仓库维护者决定许可及分发政策。
+
+<a id="deployment"></a>
+
+## 验证与部署
+
+在仓库根目录用 PowerShell 执行。先检查 [README 的构建依赖与命令](../README.md#build-and-checks)。本机可用以下设置补齐路径，作用域为当前 PowerShell 会话。
+
+```powershell
+$gameDir = 'D:\SteamLibrary\steamapps\common\Elite Dangerous\Products\elite-dangerous-odyssey-64'
+$loader = Join-Path $env:USERPROFILE 'edloader'
+$cmakeBin = 'D:\Program Files\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin'
+if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
+    $env:Path = "$cmakeBin;$env:Path"
+}
+Get-Command py, java, node, cmake
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\build\stock.cfx', "$gameDir\EliteDangerous64.exe"
+```
+
+**本地目录**。保留 `build/stock.cfx`、`build/ffdec/` 和 `build/ui-check-deps/`。离线提取的资料在 `build/references/`，加载测试的隔离目录在 `build/test-runs/loader/`。只清理可重建的目录。
+
+**新工作区注意**，`build/` 被 Git 忽略。构建器从已提取的原始 CFX 开始，仓库未包含自动提取步骤。缺少原件时，从同版本本机工作区恢复并核对 `STOCK`。保持原件与生成物分离。CMake 默认从 `build/native-package` 读取摘要和资源，使用自定义输出目录做实验时，正式编译前需重新生成默认目录。
+
+| 变更 | 通过条件 |
+| --- | --- |
+| AS3 或资源打包 | 先运行资源构建，看到 `Verified CFX`，再运行 [test_search.mjs](../tests/test_search.mjs)。测试从回读脚本提取部分回调，在模拟宿主中执行。增加功能时为相应分支增加断言 |
+| 生成可安装版本 | 按 README 构建 `EDUI-Plus` 和 `test_resource`。运行 [资源测试](../tests/test_resource.cpp) 检查版本与模拟资源替换，[打包测试](../tests/test_release.py) 确认仅包含 DLL，再运行 [加载测试](../tests/test_loader.py) 的启用、禁用和未安装 edloader 的模式。每条命令退出码均为 0 才部署 |
+| 只改文档 | 核对相对链接、源码符号和命令所需工作目录。无需部署 |
+
+**安装与回退**。玩家安装和卸载步骤见 [README](../README.md#install-the-test-build)。构建测试时用隔离目录。部署实机版本前备份插件、清单和设置，关闭游戏。发布物只有 `EDUI-Plus.dll`，将它放入 `$loader\plugins`，清单添加 `EDUI-Plus.dll` 一行并保留其他模组顺序。旧版 EDUI+ 迁移时同步迁移 `config\edui.ini` 为 `config\EDUI-Plus.ini`，节名用 `[EDUI-Plus]`。切勿复制本机 CFX、捕获画面或备份进玩家包。重启后按下节核对日志。只需停用时可在配置中设 `enabled = 0`，重启后插件保留转发。
+
+**实机验收**。打开 1 号面板，确认 SEARCH 只出现一次，原筛选和地图仍可用。输入 `KALI 2` 和含 WASD 的文本，检查空格、退格、切页键与飞船快捷键。覆盖有结果、空结果、确认、取消、重开和切换标签。退出后确认快捷键恢复。用手柄双向移动焦点，改变 FOV 和宽高比再核对图标、DISTANCE 和列表对齐。记录实际测试过的组合。
+
+<a id="troubleshooting"></a>
+
+## 故障定位
+
+先按启动时间区分日志。只在同一次启动内串联证据。
+
+```powershell
+Get-Content -LiteralPath "$loader\logs\edloader.log" | Select-String 'chain\['
+Get-Content -LiteralPath "$loader\logs\EDUI-Plus.log" -Tail 60
+```
+
+| 现象或最后一条证据 | 下一步 |
+| --- | --- |
+| `Expected one source anchor` | 对照同一版原件重新导出的类和 FFDec 版本，缩小到唯一上下文。保留单次命中断言 |
+| 加载清单有 EDUI-Plus，没有本次启动记录 | 检查实际 loader 根目录、设备创建转发及配置。仅清单条目无法证明初始化完成 |
+| `requires edloader, forwarding only` | 确认通过 edloader 加载。如果清单里已写插件名，核对当前进程实际使用的加载器根目录 |
+| 可执行文件或资源查找签名校验失败 | 核对游戏构建，重新检查原件与函数匹配。更新适配时一起复核 Python 的 `STOCK`、C++ 版本和原件条件及测试样本 |
+| `resource lookup hook is active` 或 `observed GFx lookup` | 进入驾驶舱查看是否出现 `CockpitExternalPanel:gfx requested`。前两条只能证明查找入口可用 |
+| `panel not ready or stock buffer mismatch` 或 `local panel reconstruction failed` | 查看后续查询能否成功。持续失败时核对游戏版本、原始资源摘要与其他改动同一面板的插件 |
+| `replaced CockpitExternalPanel:gfx` 但界面异常 | 已确认字节替换。回读面板检查子控件顺序、可见性、事件及皮肤入口，再用游戏截图和按键复现验证 |
+| SEARCH 有焦点，打字为空 | 查本次启动的 `open request reached`、`keyboard capture active`、`editor is polling`、`first foreground keyboard character received` 和 `first character returned`。`editor confirmed nonempty native text after filtering` 表示筛选已执行，皮肤文本与非空查询一致。日志只记录阶段和状态。 |
+| 有光标仍触发动作 | 分开记录焦点移动、面板切页和游戏全局动作。核对编辑通知是否成对、哪个按钮事件仍被分发，以及失焦后是否释放监听。离线测试无法证明全局输入路由 |
+
+**现有证据**。玩家在 0.3.0 实测看到 SEARCH 并能用空格激活。0.3.2 的日志已记录面板资源替换，玩家反馈输入仍无反应。0.3.3 在激活 SEARCH 时崩溃，禁止回退到该版。0.3.4 恢复三参数调用，玩家能打开输入框但打字无反应。0.3.5 实机按上方向能显示选字行，实体键盘文字仍无反应。0.3.6 实测仍收不到实体键盘字符。0.3.7 实机加载了界面和键盘接入入口，日志没有出现捕获启动记录。0.3.8 实机按 K 后没有进入会话。0.3.9 的实机日志已确认字符到达原生文本框，玩家确认单次 K 输入和 KALI 筛选正常。0.3.10 将 SEARCH 插到清除筛选按钮之后，避免启用筛选时将 × 与 SET FILTERS 分开。
+
+### 核对通信方法编号
+
+在 Odyssey 4.5.0.0 的通信对象构造中，先按编号创建函数，再为它绑定名称。查看名称前的创建调用。名称后面的编号属于下一个方法。0.3.8 把 `GetGenericParam` 当成了 28，把 `SendEventToGame` 当成了 0。实际编号分别是 27 和 4。28 负责字体查询，0 负责 `HandleMessage`。旧测试手工填入插件自己定义的编号，无法发现错配。
+
+当前版本只在通信分发入口处理第 27 号方法中明确识别的 `EDUI-Plus.Search.*` 请求。其余请求交回原函数。先运行 `test_resource`，它会在只读映射中核对创建调用、名称、分支与返回值写法。然后用解析得到的编号、隐藏测试窗口和真实的 Windows 消息循环，检验 CapsLock 开关两种状态下单次 K 的读取和关闭后放行。测试替代了前台窗口查询，不会激活游戏。再用 `node tests/test_search.mjs` 核对回读脚本的单字符、筛选、退格、手柄与焦点行为。两项测试都不能代替实机确认。

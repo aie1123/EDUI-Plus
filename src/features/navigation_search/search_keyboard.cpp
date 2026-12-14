@@ -1,0 +1,309 @@
+#include "search_keyboard.h"
+
+#include <MinHook.h>
+#include <Xinput.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstdio>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <mutex>
+
+namespace edui_plus::search_keyboard {
+namespace {
+
+// The GetGenericParam dispatcher on the reviewed Odyssey build.
+constexpr std::uintptr_t communication_dispatch_rva = 0x45bf460;
+constexpr unsigned char communication_dispatch_entry[] = {
+    0x40, 0x57, 0x41, 0x56, 0x48, 0x83, 0xec, 0x68, 0x48, 0x8b, 0x42, 0x30};
+// Bindings in Odyssey 4.5: slot 27 implements GetGenericParam inline.
+// Slot 28 calls GetMappedFontName. Never intercept its separate helper.
+constexpr unsigned get_parameter_method = 27;
+
+struct GfxValue {
+  void *reserved[2];
+  void *object_interface;
+  std::uint32_t type;
+  std::uint32_t padding;
+  union {
+    double number;
+    char const *string;
+    char const *const *managed_string;
+  };
+  std::uint64_t reserved_tail;
+};
+
+struct GfxCall {
+  GfxValue *result;
+  void *movie;
+  void *receiver;
+  void *arguments_with_receiver;
+  GfxValue const *arguments;
+  unsigned argument_count;
+  unsigned padding;
+  std::uintptr_t method;
+};
+
+static_assert(offsetof(GfxValue, type) == 0x18 && offsetof(GfxValue, number) == 0x20 && sizeof(GfxValue) == 0x30);
+static_assert(offsetof(GfxCall, arguments) == 0x20 && offsetof(GfxCall, argument_count) == 0x28);
+static_assert(offsetof(GfxCall, method) == 0x30);
+
+using communication_dispatch_fn = void(__fastcall *)(void *, GfxCall const *);
+using xinput_state_fn = DWORD(WINAPI *)(DWORD, XINPUT_STATE *);
+
+constexpr unsigned key_command = 256;
+constexpr ULONGLONG lease_ms = 2000;
+constexpr std::size_t queue_capacity = 128;
+
+communication_dispatch_fn original_communication_dispatch{};
+xinput_state_fn xinput_state{};
+HMODULE module{};
+runtime::log_callback log_line{};
+std::mutex input_mutex;
+HHOOK message_hook{};
+DWORD window_thread{};
+HWND game_window{};
+void *editing_owner{};
+ULONGLONG last_poll{};
+std::array<unsigned, queue_capacity> pending{};
+std::size_t read_index{};
+std::size_t write_index{};
+std::atomic_flag logged_parameter_call{};
+auto foreground_window = &GetForegroundWindow;
+std::atomic_flag logged_first_read{};
+std::atomic_flag logged_first_delivered{};
+bool logged_character{};
+
+void clear_session() noexcept {
+  editing_owner = nullptr;
+  game_window = nullptr;
+  read_index = write_index = 0;
+}
+
+bool enqueue(unsigned value, unsigned repeat) noexcept {
+  bool wrote = false;
+  for (unsigned i = 0; i < repeat; ++i) {
+    const auto next = (write_index + 1) % pending.size();
+    if (next == read_index) break;
+    pending[write_index] = value;
+    write_index = next;
+    wrote = true;
+  }
+  return wrote;
+}
+
+unsigned decode_key(MSG const &msg) noexcept {
+  const auto key = static_cast<UINT>(msg.wParam);
+  if (key > 255) return 0;
+
+  BYTE state[256]{};
+  if (!GetKeyboardState(state)) return 0;
+  const bool ctrl = (state[VK_CONTROL] & 0x80) != 0;
+  const bool alt = (state[VK_MENU] & 0x80) != 0;
+  const bool alt_gr = ctrl && (state[VK_RMENU] & 0x80);
+  if ((alt && !alt_gr) || (state[VK_LWIN] & 0x80) || (state[VK_RWIN] & 0x80)) return 0;
+  if (ctrl && !alt_gr) return key == 'A' ? key_command + VK_SELECT : 0;
+
+  switch (key) {
+  case VK_BACK: case VK_DELETE: case VK_RETURN: case VK_ESCAPE:
+  case VK_LEFT: case VK_RIGHT: case VK_HOME: case VK_END:
+  case VK_UP: case VK_DOWN:
+    return key_command + key;
+  default:
+    break;
+  }
+
+  state[key] |= 0x80;
+  wchar_t chars[8]{};
+  const UINT scan = static_cast<UINT>((msg.lParam >> 16) & 0xff);
+  // Flag 4 translates with the game's keyboard layout without modifying its dead-key state.
+  const int count = ToUnicodeEx(key, scan, state, chars, static_cast<int>(std::size(chars)),
+                                4, GetKeyboardLayout(0));
+  if (count != 1 || chars[0] < L' ' || chars[0] > L'~') return 0;
+  return static_cast<unsigned>(chars[0]);
+}
+
+bool process_window_message(MSG &msg, HWND foreground, ULONGLONG now) noexcept {
+  const bool key_down = msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN;
+  if (!key_down && msg.message != WM_CHAR) return false;
+
+  std::lock_guard guard(input_mutex);
+  if (editing_owner && (foreground != game_window || now - last_poll > lease_ms)) clear_session();
+  if (!editing_owner || !msg.hwnd ||
+      (msg.hwnd != game_window && !IsChild(game_window, msg.hwnd))) return false;
+
+  // Some layouts or the input method deliver a character without a matching key-down.
+  // Swallow translated key-down messages before TranslateMessage to prevent duplicates.
+  const auto value = msg.message == WM_CHAR
+      ? (msg.wParam >= L' ' && msg.wParam <= L'~' ? static_cast<unsigned>(msg.wParam) : 0)
+      : decode_key(msg);
+  if (!value) return false;
+
+  const auto repeat = std::clamp<unsigned>(LOWORD(msg.lParam), 1, 32);
+  if (!enqueue(value, repeat)) return false;
+  msg.message = WM_NULL;
+  const bool first_character = value < key_command && !logged_character;
+  logged_character |= first_character;
+  return first_character;
+}
+
+LRESULT CALLBACK read_window_message(int code, WPARAM remove, LPARAM data) {
+  if (code == HC_ACTION && remove == PM_REMOVE && data) {
+    auto &msg = *reinterpret_cast<MSG *>(data);
+    if (process_window_message(msg, foreground_window(), GetTickCount64()) && log_line) {
+      log_line(L"search: first foreground keyboard character received");
+    }
+  }
+  return CallNextHookEx(nullptr, code, remove, data);
+}
+
+bool begin_session(void *owner, HWND foreground) noexcept {
+  DWORD process = 0;
+  const DWORD thread = foreground ? GetWindowThreadProcessId(foreground, &process) : 0;
+  if (!thread || process != GetCurrentProcessId()) {
+    if (log_line) {
+      log_line(foreground ? L"search: open refused because the foreground window is not owned by the game"
+                          : L"search: open refused because no window is foreground");
+    }
+    return false;
+  }
+
+  DWORD hook_error = ERROR_SUCCESS;
+  bool installed_hook = false;
+  {
+    std::lock_guard guard(input_mutex);
+    if (window_thread != thread) {
+      if (message_hook) UnhookWindowsHookEx(message_hook);
+      message_hook = nullptr;
+      window_thread = 0;
+    }
+    if (!message_hook) {
+      message_hook = SetWindowsHookExW(WH_GETMESSAGE, read_window_message, module, thread);
+      if (message_hook) {
+        window_thread = thread;
+      } else {
+        hook_error = GetLastError();
+      }
+    }
+    installed_hook = message_hook != nullptr;
+    if (installed_hook) {
+      read_index = write_index = 0;
+      editing_owner = owner;
+      game_window = foreground;
+      last_poll = GetTickCount64();
+    }
+  }
+  if (log_line && !installed_hook) {
+    wchar_t line[120]{};
+    swprintf_s(line, L"search: WH_GETMESSAGE registration failed (Win32 error %lu)", hook_error);
+    log_line(line);
+  }
+  if (log_line && installed_hook) log_line(L"search: keyboard capture active for the game window");
+  return installed_hook;
+}
+
+double read_key(void *owner) noexcept {
+  std::lock_guard guard(input_mutex);
+  if (editing_owner != owner) return -1;
+  if (game_window != foreground_window() || GetTickCount64() - last_poll > lease_ms) {
+    clear_session();
+    return -1;
+  }
+  last_poll = GetTickCount64();
+  if (read_index == write_index) return 0;
+  const auto value = pending[read_index];
+  read_index = (read_index + 1) % pending.size();
+  return value;
+}
+
+bool controller_up() noexcept {
+  if (!xinput_state) return false;
+  for (DWORD index = 0; index < XUSER_MAX_COUNT; ++index) {
+    XINPUT_STATE state{};
+    if (xinput_state(index, &state) == ERROR_SUCCESS &&
+        ((state.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) || state.Gamepad.sThumbLY > 16000)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool set_number(GfxValue &value, double number) noexcept {
+  value.object_interface = nullptr;
+  value.number = number;
+  value.type = 5;
+  return true;
+}
+
+char const *first_string_argument(GfxCall const *call) noexcept {
+  if (!call || !call->argument_count || !call->arguments) return nullptr;
+  auto const &arg = *call->arguments;
+  if ((arg.type & 0x8f) != 6) return nullptr;
+  return (arg.type & 0x40) ? (arg.managed_string ? *arg.managed_string : nullptr) : arg.string;
+}
+
+bool search_request(void *owner, GfxCall const *call) noexcept {
+  if (!call || call->method != get_parameter_method || call->argument_count != 1) return false;
+  if (log_line && !logged_parameter_call.test_and_set())
+    log_line(L"search: GetGenericParam reached the communication dispatcher");
+  auto const *name = first_string_argument(call);
+  if (!name || std::strncmp(name, "EDUI-Plus.Search.", sizeof("EDUI-Plus.Search.") - 1) != 0) return false;
+
+  const bool open = std::strcmp(name, "EDUI-Plus.Search.Open") == 0;
+  if (open && log_line) log_line(L"search: keyboard session open request reached the DLL");
+  // Match the stock number write. Never overwrite a managed result or object.
+  if (!call->result || call->result->type > 5) {
+    if (open && log_line) log_line(L"search: open refused by the result guard");
+    return false;
+  }
+
+  double result = 0;
+  if (open) {
+    result = begin_session(owner, foreground_window()) ? 1 : 0;
+  } else if (std::strcmp(name, "EDUI-Plus.Search.Read") == 0) {
+    result = read_key(owner);
+    if (log_line && !logged_first_read.test_and_set()) {
+      log_line(result < 0 ? L"search: first editor read found no active keyboard session"
+                         : L"search: editor is polling the keyboard session");
+    }
+    if (result > 0 && result < key_command && log_line && !logged_first_delivered.test_and_set()) {
+      log_line(L"search: first character returned to the editor");
+    }
+  } else if (std::strcmp(name, "EDUI-Plus.Search.Applied") == 0) {
+    if (log_line) log_line(L"search: editor confirmed nonempty native text after filtering");
+  } else if (std::strcmp(name, "EDUI-Plus.Search.Close") == 0) {
+    std::lock_guard guard(input_mutex);
+    if (editing_owner == owner) clear_session();
+  } else if (std::strcmp(name, "EDUI-Plus.Search.ControllerUp") == 0) {
+    result = controller_up() ? 1 : 0;
+  } else {
+    return false;
+  }
+  return set_number(*call->result, result);
+}
+
+void __fastcall communication_dispatch(void *owner, GfxCall const *call) noexcept {
+  if (!search_request(owner, call)) original_communication_dispatch(owner, call);
+}
+
+} // namespace
+
+bool initialize(HMODULE image, HMODULE plugin, runtime::log_callback log) noexcept {
+  auto *dispatcher = reinterpret_cast<unsigned char *>(image) + communication_dispatch_rva;
+  if (std::memcmp(dispatcher, communication_dispatch_entry, sizeof(communication_dispatch_entry))) return false;
+  module = plugin;
+  log_line = log;
+  if (auto xinput = LoadLibraryExW(L"xinput1_4.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
+    xinput_state = reinterpret_cast<xinput_state_fn>(GetProcAddress(xinput, "XInputGetState"));
+  }
+  if (MH_CreateHook(dispatcher, reinterpret_cast<void *>(&communication_dispatch),
+                    reinterpret_cast<void **>(&original_communication_dispatch)) != MH_OK) return false;
+  if (MH_EnableHook(dispatcher) == MH_OK) return true;
+  MH_RemoveHook(dispatcher);
+  return false;
+}
+
+} // namespace edui_plus::search_keyboard

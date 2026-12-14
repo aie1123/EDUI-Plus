@@ -1,0 +1,32 @@
+# Build output
+build/
+out/
+bin/
+obj/
+
+# Local toolchain and IDE files
+.vs/
+.idea/
+compile_commands.json
+
+# Runtime logs and captures
+logs/
+captures/
+*.log
+
+# Local configuration
+*.local.ini
+*.local.json
+
+# Keep local game resources and test artifacts private
+*.cfx
+*.gfx
+*.abc
+*.raw
+*.dmp
+*.dll
+panel_delta.h
+verified.as
+__pycache__/
+*.pyc
+EDUI-Plus.ini

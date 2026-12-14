@@ -1,0 +1,193 @@
+# EDUI-Plus
+
+**EDUI-Plus is a mod for customizing and enhancing the Elite Dangerous user interface. It is currently in development.**
+
+Its first feature is a native search field in your ship's **Navigation** panel. Open panel 1, choose **SEARCH** below **SET FILTERS**, and type part of a destination name. The list updates as you type and keeps your category filters.
+
+[简体中文安装与测试指南](README.zh-CN.md) · [Developer guide](#build-and-checks)
+
+> [!IMPORTANT]
+> **[edloader](https://github.com/arturbac/edloader) is required. Install it first.** EDUI-Plus uses edloader's plugin chain. Without edloader, SEARCH stays off. ED-UP, edworld, EDBF and ReShade are optional.
+
+## Install the test build
+
+**Target** · Windows x64, Elite Dangerous Odyssey **4.5.0.0 (r337337/r0)**, flat-screen mode. The exact executable and original panel are checked. A different build can leave SEARCH unavailable even if the displayed game version matches. The loader used for testing was **edloader v1.4.0**. VR is untested.
+
+1. Close the game. Install [edloader from its releases](https://github.com/arturbac/edloader/releases) using the [edloader installation guide](https://github.com/arturbac/edloader/blob/main/doc/users.md#install). If edloader works already, keep your setup. Avoid overwriting another mod's `d3d11.dll`.
+2. Open this repository's **Releases** page, select the pre-release for your game build, expand **Assets** and download **`EDUI-Plus.dll`**. GitHub's **Source code** archives are for developers. If no DLL is listed, that build is unavailable for testing.
+3. In File Explorer, open `%USERPROFILE%\edloader` or your custom edloader directory. Back up `edloader.txt` and any previous plugin files outside `plugins`. Copy **only** `EDUI-Plus.dll` into `plugins`. No CFX, INI, developer tools or separate codec are needed. Keep the DLL's original name.
+4. Open or create `edloader.txt` in that edloader directory. Add `EDUI-Plus.dll` on its own line **once**. Keep all other entries in their existing order. Save the file and restart the game.
+
+For a new installation with only EDUI-Plus, `edloader.txt` contains one line.
+
+```text
+EDUI-Plus.dll
+```
+
+If you already use edworld, keep its line and add EDUI-Plus below it.
+
+```text
+edworld.dll
+EDUI-Plus.dll
+```
+
+**Upgrading from EDUI+** — Replace the existing `EDUI+.dll` entry in place. Move the old DLL and `EDUI+_cockpit.cfx` outside `plugins`. If you customized `config\edui.ini`, migrate its settings to `config\EDUI-Plus.ini` under `[EDUI-Plus]`. Leave `next_dll` empty for normal edloader chaining.
+
+## Try it in the cockpit
+
+1. While docked, open **panel 1 → NAVIGATION**. Find a visible destination and remember a few letters of its name.
+2. Focus **SEARCH** and press **Space** once with default bindings. Type those letters. Matching rows should remain, with **DISTANCE** still visible. Matching ignores case. The search covers the current list only.
+3. Use **Backspace** to delete a character. On an empty field it returns to SEARCH. **Esc** returns immediately. **Enter** moves to the results when available. Check that normal shortcuts work after you leave the field.
+4. Apply a **SET FILTERS** category and try again. The **×** clear button should stay beside the filter control. Clearing the query should keep the category filter. Reopen the panel and check for a single SEARCH button.
+
+**XInput controller** — Use your normal UI navigation and Select bindings. While editing, press Up on the controller to open the character row. Left and Right move focus, Up changes page, Select inserts a character and Down enters the results.
+
+## Report a test result
+
+Open **Issues → New issue** in this repository. Include the EDUI-Plus, edloader and game versions, your resolution, FOV, input device and other active UI mods. Describe the steps, what you expected and what happened. Reports from different screen sizes and controllers are especially helpful.
+
+If SEARCH is missing, check `logs\edloader.log` for `EDUI-Plus.dll` in the chain, then check the latest launch in `logs\EDUI-Plus.log`. The paths are relative to your edloader directory.
+
+| Log fragment | What it confirms |
+| --- | --- |
+| `replaced CockpitExternalPanel:gfx` | The game received the patched panel in memory. |
+| `editor confirmed nonempty native text after filtering` | The field contained text after filtering. The plugin logs the event without the query. |
+| `game executable hash is not the reviewed` | The executable differs. Include the build number in your report. |
+
+Share only the relevant lines. Redact personal paths and commander names. Keep full logs, Journals, dumps and game assets private.
+
+## Disable or uninstall
+
+Close the game. To disable SEARCH temporarily, save the following in `config\EDUI-Plus.ini` inside your edloader directory, or change the existing `enabled` value.
+
+```ini
+[EDUI-Plus]
+enabled = 0
+```
+
+Set `enabled = 1` to re-enable it. To uninstall, remove only the `EDUI-Plus.dll` line from `edloader.txt` and the file `plugins\EDUI-Plus.dll`. The optional INI can be removed too. Restart the game.
+
+## How the single DLL works
+
+EDUI-Plus 0.3.11 carries a binary delta. It uses the player's original cockpit panel in memory to build the modified panel. It checks the original data, reconstructed content and available space before applying changes. The DLL contains no complete cockpit movie and leaves game files on disk unchanged.
+
+This is an unofficial mod, unaffiliated with Frontier Developments. Review the [Elite Dangerous EULA](https://store.steampowered.com/eula/359320_eula_0) before use or distribution. Packaging a delta does not establish permission to redistribute game content.
+
+## Project map
+
+| Path | Purpose |
+| --- | --- |
+| [src](src/) | [Plugin architecture](src/README.md) and [Navigation search](src/features/navigation_search/) |
+| [tools](tools/) | Build the panel and check the game's navigation events |
+| [tests](tests/) | Search, resource, loader and offline replay checks |
+| [offline/preview](offline/preview/) | Journal reader and its HTML template |
+| [offline/replay](offline/replay/) | Inspect saved Navigation frames |
+| [docs](docs/) | [Native UI guide](docs/native-ui.md) and [project glossary](CONTEXT.md) |
+| [third_party](third_party/) | Vendored build dependencies |
+
+Keep local inputs `build/stock.cfx`, `build/ffdec/` and `build/ui-check-deps/` when cleaning generated files. Reference exports live in `build/references/`. Loader test runs go under `build/test-runs/loader/`. Keep the original game assets, local captures and generated packages out of Git.
+
+## Native controls
+
+The only permitted in-game implementation registers a separate SEARCH control with Elite's Navigation panel using the native SET FILTERS component. The game must own layout, highlighting, focus traversal and activation. Preserve the original filter action. Leave the panel untouched when registration is unavailable. No overlay, texture patch, simulated input or replacement of the filter action is permitted.
+
+Acceptance requires the following checks in the game.
+
+1. SEARCH appears once beneath SET FILTERS, including after switching tabs or reopening the panel. Its label sits above its icon.
+2. Keyboard and controller navigation traverse SET FILTERS, SEARCH and GALAXY MAP in both directions. Each control retains its own action.
+3. Back from search restores focus to SEARCH. The original filter dialog and other tabs work independently.
+4. The game keeps controls aligned across FOV, resolution and aspect ratio changes.
+
+## Offline preview
+
+Open [navigation-search-mockup-v2.html](offline/preview/navigation-search-mockup-v2.html) for sample locations. To preview the last system recorded in one Journal file, run these commands from the project directory after configuring the release preset.
+
+```powershell
+cmake --build --preset windows-release --target navigation_preview
+$journal = Get-ChildItem "$env:USERPROFILE\Saved Games\Frontier Developments\Elite Dangerous\Journal*.log" |
+  Sort-Object LastWriteTime -Descending | Select-Object -First 1
+& ".\build\windows-release\Release\navigation_preview.exe" $journal.FullName
+```
+
+Open `build/navigation-preview.html` to search the recorded names. This local snapshot shows types because the Journal lacks current distances. Selection moves the preview's focus. The in-game list may include additional destinations or hide some through filters.
+
+## Offline references
+
+The runtime registers a second Button in the Navigation VBox when the cockpit movie is instantiated. The HTML prototype is a separate interaction reference.
+
+The offline recognizer measures the original controls in saved captures for visual comparison. It is excluded from the runtime DLL. It cannot create or focus controls.
+
+Build the replay tool and pass it edworld RGBA8 checkpoints with dimensions and row pitch in the filenames. The optional Python test uses Pillow and two local 2048×1173 RGBA8 captures with 8192-byte pitch, first with the list focused and then with SET FILTERS focused.
+
+```powershell
+cmake --build --preset windows-release --target panel_replay
+$replay = ".\build\windows-release\Release\panel_replay.exe"
+& $replay $listCapture $filterCapture
+python tests/test_panel.py $replay $listCapture $filterCapture
+```
+
+Resampling tests cover surface sizes and padding only. Live FOV changes, other display configurations and modal visibility still require in-game validation.
+
+## Native interface findings
+
+Odyssey 4.5.0.0 (r337337/r0) has three separate groups of UI events. The following associations were observed in the executable on disk. The panel assignments are inferred from the surrounding controls.
+
+| Candidate context | Filter event | Other events in the same function range |
+| --- | --- | --- |
+| Cockpit external panel (panel 1) | `SelectFilters`, `ResetFilters` | `ExternalOnPanel`, `LocationSelected`, `ShowGalaxyMap`, `ShowSystemMap` |
+| Access UI, likely on foot | `OnNavigationFilterButtonSelected` | `OnCloseAccessUI`, `OnShuttleShortRangeSelected`, `OnNavigationClearFiltersSelected` |
+| Internal panel | `SetFilterButton` | `InternalOnPanel`, `CargoSelected`, `MaterialSelected` |
+
+Run the read-only check with Python 3 from this directory. Pass the installed game executable as the argument.
+
+```powershell
+python tools/check_navigation_events.py "$gameDir\EliteDangerous64.exe"
+```
+
+The check compares exact names and candidate references within x64 function ranges. It prints the executable hash and returns an inconclusive result if the expected grouping changes. The reviewed executable has SHA-256 `acfbf3b2e497bb93390756dbb8c8e763982a22b14e790574a0f249bb1cbb18fd`. The resource lookup additionally requires a unique matching signature at the reviewed RVA.
+
+### Check the native event bindings
+
+The optional check uses Capstone for offline instruction decoding. With Python 3.13, run the following from the project directory.
+
+```powershell
+py -3.13 -m pip install --only-binary=:all: --target build/ui-check-deps capstone==5.0.6
+$env:PYTHONPATH = (Resolve-Path 'build/ui-check-deps').Path
+py -3.13 -B tools/check_navigation_events.py --bindings "$gameDir\EliteDangerous64.exe"
+```
+
+On the reviewed build, each of the 52 external events and 40 access UI events has a repeated name reference followed by a distinct candidate handler within its group. The handlers for `SelectFilters`, `ResetFilters`, `ShowGalaxyMap`, `ShowSystemMap` and `ShowPlanetaryMap` have matching instruction patterns. The check compares instruction names only. The handlers can perform different actions.
+
+Two callers of `SetDestinationData` use the same preceding helper. Its 18 visible field names include `filtersActive`, `destinationList` and `routeProgress`. The executable check covers event and data names. The cockpit movie supplies the control tree and focus order.
+
+## Build and checks
+
+These steps are for developers. The Windows x64 build uses Visual Studio 2022 with Desktop development with C++, Windows SDK, CMake 3.25+, Python 3.13, zopfli 0.4.3, Node.js, Java and FFDec 26.6.0 with playerglobal.
+
+Start with a local copy of the reviewed stock CFX v12 at `build/stock.cfx` and FFDec at `build/ffdec/ffdec-cli.jar`. The repository omits game resources and the extraction step. Use your own matching game installation. Run in PowerShell from this repository. Set `$gameDir` to the directory containing `EliteDangerous64.exe` and `$loaderDll` to the actual edloader DLL you installed. The example uses edloader's default name. If another mod owns that filename, supply the path to edloader's own DLL.
+
+```powershell
+$gameDir = 'D:\SteamLibrary\steamapps\common\Elite Dangerous\Products\elite-dangerous-odyssey-64'
+$loaderDll = Join-Path $gameDir 'd3d11.dll'
+py -3.13 -m pip install --target build/ui-check-deps zopfli==0.4.3
+py -3.13 -B tools/build_panel_resource.py
+node tests/test_search.mjs
+cmake --preset windows-release
+cmake --build --preset windows-release --target EDUI-Plus test_resource
+& '.\build\windows-release\Release\test_resource.exe' "$gameDir\EliteDangerous64.exe" build\stock.cfx 'build\native-package\EDUI-Plus_cockpit.cfx'
+cmake --install build/windows-release --config Release --prefix build/release
+py -3.13 -B tests/test_release.py
+py -3.13 -B tests/test_loader.py $loaderDll
+py -3.13 -B tests/test_loader.py $loaderDll --disabled
+py -3.13 -B tests/test_loader.py $loaderDll --without-loader
+```
+
+Regenerate the delta before compiling after any panel change. The builder verifies the original hash, imports the modified classes, preserves the trailer, reads the result back and writes a local reference CFX plus `panel_delta.h`. Only the delta goes into the DLL. CMake checks the SHA-256 of libdeflate v1.24 from its upstream archive or a cached `build/libdeflate-v1.24.tar.gz`.
+
+The resource test checks the reviewed executable, keyboard routing and a byte-for-byte comparison between the reconstructed and reference panels after decompression. The release test checks the staged file and notices. WARP runs in separate processes and tests loading, disabling and the missing-loader fallback. These checks leave game timing, input focus and layout for [in-game testing](#try-it-in-the-cockpit).
+
+For a pre-release, attach only **`build/release/EDUI-Plus.dll`**. Include its SHA-256 and the tested game and edloader versions in the release notes. Keep `build/native-package/` and all game files local.
+
+### Third-party notices
+
+The DLL includes [MinHook](third_party/minhook/LICENSE.txt) at commit `c3fcafdc10146beb5919319d0683e44e3c30d537` and [libdeflate v1.24](https://github.com/ebiggers/libdeflate/blob/v1.24/COPYING). Their license texts are embedded as Windows RCDATA resources 101 and 102 respectively.

@@ -1,0 +1,294 @@
+// Standalone fixture. Never run game code. Use the real panel bytes in private heap storage.
+#include "scaleform/scaleform_resource_patch.cpp"
+#include "features/navigation_search/search_keyboard.cpp"
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+
+using namespace edui_plus::scaleform_resource_patch;
+namespace fs = std::filesystem;
+#define CHECK(x) do { if (!(x)) throw std::runtime_error(#x); } while (false)
+
+struct Movie {
+  void *bytes;
+  DWORD count;
+  unsigned char padding[52]{};
+};
+
+resource_entry fixture{};
+__declspec(noinline) resource_entry *__fastcall lookup(void *, cobra_string **, uint32_t id) {
+  return id == 42 ? &fixture : nullptr;
+}
+void print(std::wstring_view message) noexcept { std::wcout << message << '\n'; }
+
+// Read the method id used to create the function BEFORE SetMember(name).
+// The next id belongs to the next name, even when the two are adjacent.
+unsigned registered_method(HMODULE image, const char *expected) {
+  auto *base = reinterpret_cast<const unsigned char *>(image);
+  auto dword = [](const unsigned char *p) {
+    int32_t value{};
+    memcpy(&value, p, sizeof(value));
+    return value;
+  };
+  int slot = -1;
+  for (auto *pc = base + 0x45b5080; pc < base + 0x45b5b00; ++pc) {
+    if (!memcmp(pc, "\x41\xb9", 2)) slot = dword(pc + 2);  // mov r9d, id
+    if (memcmp(pc, "\xff\x90\x28\x01\x00\x00", 6) || slot < 0) continue;
+    for (auto *name = pc + 6; name < pc + 45; ++name) {
+      if (memcmp(name, "\x4c\x8d\x05", 3)) continue;
+      auto *text = reinterpret_cast<const char *>(name + 7 + dword(name + 3));
+      if (!strcmp(text, expected)) {
+        CHECK(slot < 34);
+        std::cout << expected << " registered slot " << slot << std::endl;
+        return static_cast<unsigned>(slot);
+      }
+      break;
+    }
+    slot = -1;
+  }
+  throw std::runtime_error("reviewed GFx binding missing");
+}
+
+unsigned param_slot{}, event_slot{}, font_slot{};
+void test_binding(HMODULE image) {
+  namespace kb = edui_plus::search_keyboard;
+  param_slot = registered_method(image, "GetGenericParam");
+  event_slot = registered_method(image, "SendEventToGame");
+  font_slot = registered_method(image, "GetMappedFontName");
+  CHECK(param_slot == kb::get_parameter_method);
+  CHECK(font_slot != param_slot && event_slot != param_slot);
+  // Both the binding and the dispatcher's number-return case must agree.
+  auto *base = reinterpret_cast<const unsigned char *>(image);
+  uint32_t branch{};
+  memcpy(&branch, base + 0x45bfcb0 + 4 * param_slot, sizeof(branch));
+  CHECK(branch == 0x45bfb59);
+  CHECK(!memcmp(base + branch, "\x48\x8b\x42\x20\x8b\x48\x18\x48\x8b\x50\x20", 11));
+  CHECK(!memcmp(base + 0x45bfbf8, "\xf2\x0f\x11\x77\x20\xba\x05\x00\x00\x00", 10));
+}
+
+namespace kb = edui_plus::search_keyboard;
+unsigned forwarded{};
+HWND fixture_window{};
+HWND WINAPI private_foreground() { return fixture_window; }
+void __fastcall count_forward(void *, kb::GfxCall const *) { ++forwarded; }
+
+// Exercise the actual thread hook and Windows message pump on an invisible private
+// window. Only the foreground lookup is substituted. Never focus or type in the game.
+void test_dispatch_delivery() {
+  kb::original_communication_dispatch = count_forward;
+  kb::foreground_window = private_foreground;
+  kb::module = GetModuleHandleW(nullptr);
+  int owner{};
+  const char *key = "EDUI-Plus.Search.Open";
+  kb::GfxValue argument{}, result{};
+  argument.type = 0x46;
+  argument.managed_string = &key;
+  kb::GfxCall call{&result, nullptr, nullptr, nullptr, &argument, 1, 0, param_slot};
+  auto request = [&](char const *name) {
+    key = name;
+    result = {};
+    kb::communication_dispatch(&owner, &call);
+    CHECK(result.type == 5);
+    return result.number;
+  };
+  CHECK(request("EDUI-Plus.Search.Open") == 0);
+  fixture_window = CreateWindowExW(0, L"STATIC", L"EDUI-Plus fixture", WS_POPUP, 0, 0, 10, 10,
+                                  nullptr, nullptr, kb::module, nullptr);
+  CHECK(fixture_window);
+  for (auto slot : {font_slot, event_slot, 0u}) {
+    call.method = slot;
+    kb::communication_dispatch(&owner, &call);
+  }
+  call.method = param_slot;
+  key = "NormalGameQuery";
+  kb::communication_dispatch(&owner, &call);
+  key = "EDUI-Plus.Search.Open";
+  result.type = 0x46;
+  kb::communication_dispatch(&owner, &call);
+  CHECK(forwarded == 5 && !kb::editing_owner && result.type == 0x46);
+  const auto layout = LoadKeyboardLayoutW(L"00000409", KLF_ACTIVATE);
+  CHECK(layout);
+  BYTE saved[256]{}, clean[256]{};
+  CHECK(GetKeyboardState(saved) && SetKeyboardState(clean));
+  for (unsigned round = 0; round < 2; ++round) {
+    clean[VK_CAPITAL] = static_cast<BYTE>(round);
+    CHECK(SetKeyboardState(clean));
+    CHECK(request("EDUI-Plus.Search.Open") == 1 && kb::message_hook);
+    CHECK(request("EDUI-Plus.Search.Read") == 0);
+    const auto scan = MapVirtualKeyExW('K', MAPVK_VK_TO_VSC, layout);
+    CHECK(PostMessageW(fixture_window, WM_KEYDOWN, 'K', 1 | (scan << 16)));
+    MSG msg{};
+    CHECK(PeekMessageA(&msg, fixture_window, WM_KEYDOWN, WM_KEYDOWN, PM_REMOVE));
+    CHECK(msg.message == WM_NULL);
+    CHECK(request("EDUI-Plus.Search.Read") == (round ? 'K' : 'k'));
+    CHECK(request("EDUI-Plus.Search.Read") == 0);
+    CHECK(request("EDUI-Plus.Search.Close") == 0);
+    CHECK(request("EDUI-Plus.Search.Read") == -1);
+    CHECK(PostMessageW(fixture_window, WM_KEYDOWN, 'K', 1 | (scan << 16)));
+    CHECK(PeekMessageA(&msg, fixture_window, WM_KEYDOWN, WM_KEYDOWN, PM_REMOVE));
+    CHECK(msg.message == WM_KEYDOWN);
+  }
+  CHECK(SetKeyboardState(saved));
+  CHECK(forwarded == 5);
+  if (kb::message_hook) CHECK(UnhookWindowsHookEx(kb::message_hook));
+  kb::message_hook = nullptr;
+  kb::window_thread = 0;
+  kb::foreground_window = GetForegroundWindow;
+  DestroyWindow(fixture_window);
+  std::cout << "PASS real registration -> Open -> WH_GETMESSAGE -> single K -> Read -> Close, CapsLock off/on\n";
+}
+
+void test_keyboard_messages() {
+  namespace keyboard = edui_plus::search_keyboard;
+  HWND window = CreateWindowExW(0, L"STATIC", L"EDUI-Plus test", WS_POPUP, 0, 0, 100, 100,
+                                nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+  CHECK(window);
+  const auto now = GetTickCount64();
+  int owner{};
+  keyboard::module = GetModuleHandleW(nullptr);
+  CHECK(keyboard::begin_session(&owner, window));
+  CHECK(keyboard::window_thread == GetCurrentThreadId() && keyboard::message_hook);
+  CHECK(UnhookWindowsHookEx(keyboard::message_hook));
+  keyboard::message_hook = nullptr;
+  keyboard::last_poll = now;
+
+  // A Windows message queued for this fixture's private window exercises the translator.
+  // The user's active window and physical keyboard are outside the fixture.
+  const HKL original_layout = GetKeyboardLayout(0);
+  const HKL test_layout = LoadKeyboardLayoutW(L"00000409", KLF_ACTIVATE);
+  CHECK(test_layout);
+  BYTE original_state[256]{};
+  CHECK(GetKeyboardState(original_state));
+  MSG message{};
+  auto send = [&](unsigned key, unsigned repeats = 1) {
+    const auto scan = MapVirtualKeyExW(key, MAPVK_VK_TO_VSC, test_layout);
+    CHECK(PostMessageW(window, WM_KEYDOWN, key, repeats | (scan << 16)));
+    CHECK(PeekMessageW(&message, window, WM_KEYDOWN, WM_KEYDOWN, PM_REMOVE));
+    keyboard::process_window_message(message, window, now);
+    CHECK(message.message == WM_NULL);
+  };
+  BYTE state[256]{};
+  CHECK(SetKeyboardState(state));
+  send('K');
+  send('A');
+  send('L');
+  send('I');
+  send(VK_SPACE);
+  send('2');
+  send(VK_BACK);
+  state[VK_SHIFT] = 0x80;
+  CHECK(SetKeyboardState(state));
+  send('3', 2);
+  CHECK(PostMessageW(window, WM_CHAR, '_', 1));
+  CHECK(PeekMessageW(&message, window, WM_CHAR, WM_CHAR, PM_REMOVE));
+  keyboard::process_window_message(message, window, now);
+  CHECK(message.message == WM_NULL);
+
+  const unsigned expected[] = {'k','a','l','i',' ','2',256 + VK_BACK,'#','#','_'};
+  for (auto code : expected) {
+    CHECK(keyboard::read_index != keyboard::write_index);
+    CHECK(keyboard::pending[keyboard::read_index] == code);
+    keyboard::read_index = (keyboard::read_index + 1) % keyboard::pending.size();
+  }
+  CHECK(keyboard::read_index == keyboard::write_index);
+
+  message.message = WM_KEYDOWN;
+  message.wParam = 'X';
+  keyboard::process_window_message(message, nullptr, now);
+  CHECK(message.message == WM_KEYDOWN && keyboard::editing_owner == nullptr);
+
+  keyboard::editing_owner = &owner;
+  keyboard::game_window = window;
+  keyboard::last_poll = now;
+  keyboard::process_window_message(message, window, now + keyboard::lease_ms + 1);
+  CHECK(message.message == WM_KEYDOWN && keyboard::editing_owner == nullptr);
+  CHECK(SetKeyboardState(original_state));
+  ActivateKeyboardLayout(original_layout, 0);
+  DestroyWindow(window);
+
+}
+
+int wmain(int argc, wchar_t **argv) try {
+  CHECK(argc == 4);
+  CHECK(game_matches(argv[1]));
+  CHECK(!game_matches(argv[0]));
+  // Read-only image mapping, no Windows loader or entry point.
+  auto file = CreateFileW(argv[1], GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+  auto mapping = CreateFileMappingW(file, nullptr, PAGE_READONLY | SEC_IMAGE_NO_EXECUTE, 0, 0, nullptr);
+  CHECK(mapping);
+  auto image = static_cast<HMODULE>(MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0));
+  CHECK(image);
+  CHECK(!memcmp(reinterpret_cast<unsigned char *>(image) + edui_plus::search_keyboard::communication_dispatch_rva,
+                edui_plus::search_keyboard::communication_dispatch_entry,
+                sizeof(edui_plus::search_keyboard::communication_dispatch_entry)));
+  CHECK(locate_find_function(image) == reinterpret_cast<uintptr_t>(image) + kExpectedFindRva);
+  test_binding(image);
+  UnmapViewOfFile(image);
+  CloseHandle(mapping);
+  CloseHandle(file);
+  CHECK(cfx_bytes.empty());
+  std::vector<unsigned char> stock(stock_size);
+  CHECK(std::ifstream(fs::path(argv[2]), std::ios::binary).read(reinterpret_cast<char *>(stock.data()), stock.size()));
+  CHECK(digest_matches(stock.data(), static_cast<ULONG>(stock.size()), stock_sha256));
+  Bytes original(original_length), expected(target_length), actual(target_length);
+  CHECK(unpack(stock, original));
+  std::ifstream reference(fs::path(argv[3]), std::ios::binary);
+  CHECK(reference);
+  const Bytes packed_reference(std::istreambuf_iterator<char>{reference}, {});
+  CHECK(unpack(packed_reference, expected));
+  CHECK(apply_delta(original, segments, literals, actual) && actual == expected);
+  auto bad = std::vector<Segment>(std::begin(segments), std::end(segments));
+  bad.front().offset = 0xffffffffU;
+  CHECK(!apply_delta(original, bad, literals, actual));
+  Bytes tampered(std::begin(literals), std::end(literals));
+  tampered[0] ^= 1;
+  CHECK(!apply_delta(original, segments, tampered, actual));
+  CHECK(!reconstruct_panel(std::span(stock).first(20)));
+  CHECK(cfx_bytes.empty());
+  auto buffer = stock;
+  Movie movie{buffer.data(), static_cast<DWORD>(stock_size)};
+  fixture.data_ptr = reinterpret_cast<uintptr_t>(&movie);
+  alignas(8) unsigned char str[64]{};
+  auto *name = reinterpret_cast<cobra_string *>(str);
+  name->length = 24;
+  memcpy(str + 20, "cockpitexternalpanel:gfx", 25);
+  log_line = print;
+  CHECK(MH_Initialize() == MH_OK);
+  auto *target = reinterpret_cast<void *>(&lookup);
+  CHECK(MH_CreateHook(target, reinterpret_cast<void *>(&hook_find_resource),
+                      reinterpret_cast<void **>(&original_find)) == MH_OK);
+  CHECK(MH_EnableHook(target) == MH_OK);
+  find_resource_fn volatile call = lookup;
+  CHECK(call(nullptr, &name, 0) == nullptr);
+  str[20] = 'x';
+  CHECK(call(nullptr, &name, 42) == &fixture && buffer == stock);
+  str[20] = 'C';
+  fixture.data_ptr |= 1;
+  CHECK(call(nullptr, &name, 42) == &fixture && buffer == stock);
+  fixture.data_ptr &= ~1ULL;
+  --movie.count;
+  CHECK(replace_movie(&fixture) == result::skipped && buffer == stock);
+  ++movie.count;
+  buffer[400] ^= 1;
+  CHECK(replace_movie(&fixture) == result::skipped && buffer[400] != stock[400]);
+  CHECK(cfx_bytes.empty());
+  buffer[400] ^= 1;
+  CHECK(call(nullptr, &name, 42) == &fixture);
+  CHECK(movie.bytes == buffer.data() && movie.count == cfx_bytes.size());
+  CHECK(!cfx_bytes.empty() && cfx_bytes.size() <= stock_size);
+  CHECK(unpack(std::span(buffer).first(movie.count), actual) && actual == expected);
+  std::cout << "PASS local reconstruction: " << movie.count << " bytes packed, "
+            << actual.size() << " bytes match FFDec output" << std::endl;
+  CHECK(std::equal(cfx_bytes.begin(), cfx_bytes.end(), buffer.begin()));
+  CHECK(std::equal(buffer.begin()+movie.count, buffer.end(), stock.begin()+movie.count));
+  CHECK(replace_movie(&fixture) == result::current);
+  CHECK(MH_DisableHook(target) == MH_OK && MH_Uninitialize() == MH_OK);
+  test_dispatch_delivery();
+  test_keyboard_messages();
+  std::wcout << L"PASS: ordinary event forwarding, foreground keyboard message, bridge value, focus and lease, build, signature, CFX hashes, native lookup fixture, skips, retry, tail, idempotency\n";
+}
+catch(std::exception const &error) {
+  std::cerr << "FAIL " << error.what() << std::endl;
+  return 1;
+}
