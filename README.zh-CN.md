@@ -9,7 +9,7 @@
 
 ## 玩家下载与安装
 
-目标环境为 Windows x64，《奥德赛》**4.5.0.0（r337337/r0）**平面(屏幕)模式。验证过的可执行文件及原始面板均会经过严格校验，游戏更新可能导致插件回退到原版面板。使用 **edloader v1.4.0** 完成了隔离加载测试。VR 尚未验证。
+目标环境为 Windows x64，《奥德赛》**4.5.0.0（r337337/r0）**和 **4.5.0.1（r337574/r0）**平面(屏幕)模式。两个程序版本均有独立校验档案，原始驾驶舱面板也会单独校验。4.5.0.1 已完成本地接口检查和游戏内验证，实测 SEARCH 面板及键盘输入筛选正常。使用 **edloader v1.4.0** 完成隔离加载测试。VR 尚未验证。
 
 1. **先安装 edloader。** 从 [edloader Releases](https://github.com/arturbac/edloader/releases) 下载，并参照 [edloader 安装指南](https://github.com/arturbac/edloader/blob/main/doc/users.md#install) 配置。若已有正常工作的 edloader，请保留现有设置。不要覆盖其他模组正在使用的 `d3d11.dll`。
 2. 进入本仓库的 **Releases**，选择适合游戏构建的预发布版。在 **Assets** 中下载 **`EDUI-Plus.dll`**。如果预发布页面尚未提供 DLL，就还没有可供玩家测试的包。玩家无需下载 Source code 压缩包。
@@ -44,7 +44,7 @@ EDUI-Plus.dll
 | --- | --- |
 | `replaced CockpitExternalPanel:gfx` | 游戏内存中已替换驾驶舱面板资源 |
 | `editor confirmed nonempty native text after filtering` | 搜索文本已输入并执行筛选，插件不会记录具体查询词 |
-| `game executable hash is not the reviewed` | 游戏可执行文件与已测试版本不同，请一并提供游戏构建号 |
+| `game executable is not a reviewed Odyssey build` | 游戏可执行文件与已知构建不匹配，请一并提供游戏构建号 |
 
 ## 暂时停用或卸载
 
@@ -59,6 +59,6 @@ enabled = 0
 
 ## 发布形式
 
-0.3.11 采用单 DLL 发布。DLL 包含面板差分，在玩家游戏运行时根据已校验的原始资源重建修改版，不包含完整面板文件，也不会修改硬盘上的游戏文件。此技术安排本身不代表已取得发行游戏资源的分发许可。项目目前是非官方模组，与 Frontier Developments 无关联。公开发布前应一并确认仓库许可及适用条款。
+0.3.12 采用单 DLL 发布。DLL 包含面板差分，在玩家游戏运行时根据已校验的原始资源重建修改版，不包含完整面板文件，也不会修改硬盘上的游戏文件。此技术安排本身不代表已取得发行游戏资源的分发许可。项目目前是非官方模组，与 Frontier Developments 无关联。公开发布前应一并确认仓库许可及适用条款。
 
 English developer build instructions are in [README.md](README.md). See [the native UI implementation guide](docs/native-ui.md) for source-level details.

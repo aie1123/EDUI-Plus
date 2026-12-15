@@ -1,5 +1,6 @@
 #include "scaleform_resource_patch.h"
 #include "features/navigation_search/search_keyboard.h"
+#include "compatibility/game_builds.h"
 
 #include <windows.h>
 #include <bcrypt.h>
@@ -8,6 +9,7 @@
 #include <span>
 #include <MinHook.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -33,8 +35,6 @@ struct resource_entry {
 
 using find_resource_fn = resource_entry *(__fastcall *)(void *, cobra_string **, std::uint32_t);
 
-constexpr char kExpectedExecutableHash[] = "ACFBF3B2E497BB93390756DBB8C8E763982A22B14E790574A0F249BB1CBB18FD";
-constexpr std::uintptr_t kExpectedFindRva = 0x6F71E0;
 constexpr std::size_t stock_size = 630274;
 constexpr char stock_sha256[] = "aa06a5415d343fad25e876f7b341f20b5f5c90d357fb41ae4006b899d9196c3e";
 
@@ -122,24 +122,34 @@ bool reconstruct_panel(std::span<const std::uint8_t> stock) noexcept {
     return false;
   }
 }
-bool game_matches(wchar_t const *path) noexcept {
+compatibility::game_build_profile const *identify_game_build(wchar_t const *path) noexcept {
   HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
-  if (file == INVALID_HANDLE_VALUE) return false;
+  if (file == INVALID_HANDLE_VALUE) return nullptr;
   LARGE_INTEGER length{};
   HANDLE mapping{};
-  if (GetFileSizeEx(file, &length) && length.QuadPart == 104330752)
+  const bool known_size = GetFileSizeEx(file, &length) && length.QuadPart > 0 &&
+      std::any_of(compatibility::supported_game_builds.begin(), compatibility::supported_game_builds.end(),
+                  [&](auto const &build) { return build.executable_size == static_cast<std::uint64_t>(length.QuadPart); });
+  if (known_size)
     mapping = CreateFileMappingW(file, nullptr, PAGE_READONLY, 0, 0, nullptr);
   CloseHandle(file);
-  if (!mapping) return false;
+  if (!mapping) return nullptr;
   void *view = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
   CloseHandle(mapping);
-  if (!view) return false;
-  bool ok = digest_matches(view, length.LowPart, kExpectedExecutableHash);
+  if (!view) return nullptr;
+  std::array<UCHAR, 32> digest{};
+  const bool hashed = BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, static_cast<PUCHAR>(view),
+                                 static_cast<ULONG>(length.QuadPart), digest.data(),
+                                 static_cast<ULONG>(digest.size())) >= 0;
   UnmapViewOfFile(view);
-  return ok;
+  if (!hashed) return nullptr;
+  char hex[65]{};
+  for (size_t i = 0; i < digest.size(); ++i)
+    sprintf_s(hex + 2 * i, 3, "%02x", static_cast<unsigned>(digest[i]));
+  return compatibility::find_game_build(static_cast<std::uint64_t>(length.QuadPart), hex);
 }
 
-std::uintptr_t locate_find_function(HMODULE image) {
+std::uintptr_t locate_find_function(HMODULE image, std::uintptr_t expected_rva) {
   auto *base = reinterpret_cast<std::uint8_t *>(image);
   auto *dos = reinterpret_cast<IMAGE_DOS_HEADER *>(base);
   if (!base || dos->e_magic != IMAGE_DOS_SIGNATURE) return 0;
@@ -173,7 +183,7 @@ std::uintptr_t locate_find_function(HMODULE image) {
       if (++matches > 1) return 0;
     }
   }
-  return matches == 1 ? match : 0;
+  return matches == 1 && match == reinterpret_cast<std::uintptr_t>(base) + expected_rva ? match : 0;
 }
 
 // Never change access permissions or replace the allocation owned by GFx.
@@ -244,14 +254,16 @@ void initialize(runtime::log_callback logger) noexcept {
   try {
     wchar_t path[1024]{};
     auto len = GetModuleFileNameW(nullptr, path, 1024);
-    if (!len || len >= 1024 || !game_matches(path)) {
-      if (log_line) log_line(L"resource: game executable hash is not the reviewed Odyssey 4.5.0.0 build, patch skipped");
+    auto const *build = !len || len >= 1024 ? nullptr : identify_game_build(path);
+    if (!build) {
+      if (log_line) log_line(L"resource: game executable is not a reviewed Odyssey build, patch skipped");
       return;
     }
+    if (log_line) log_line(L"compatibility: verified " + std::wstring(build->version.begin(), build->version.end()));
 
     HMODULE const image = GetModuleHandleW(nullptr);
-    std::uintptr_t const find_address = locate_find_function(image);
-    if (!find_address || find_address != reinterpret_cast<std::uintptr_t>(image) + kExpectedFindRva) {
+    std::uintptr_t const find_address = locate_find_function(image, build->resource_lookup_rva);
+    if (!find_address) {
       if (log_line) log_line(L"resource: resource lookup signature was missing, ambiguous, or moved, patch skipped");
       return;
     }
@@ -275,7 +287,8 @@ void initialize(runtime::log_callback logger) noexcept {
     }
     if (log_line) log_line(L"resource: Odyssey 4.5 resource lookup hook is active");
     if (log_line) {
-      log_line(search_keyboard::initialize(image, pinned, log_line)
+      log_line(search_keyboard::initialize(image, pinned, build->communication_dispatch_rva,
+                                           build->get_generic_param_method, log_line)
                    ? L"search: keyboard bridge installed"
                    : L"search: keyboard bridge could not be installed");
     }

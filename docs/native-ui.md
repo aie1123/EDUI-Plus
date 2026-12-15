@@ -1,6 +1,17 @@
 # EDUI-Plus 怎样给原生导航面板添加控件
 
-以 Odyssey 4.5.0.0（r337337/r0）的 1 号面板为例。**注册发生在游戏创建 `LocationPanelNew` 时。** EDUI-Plus 在该面板的 ActionScript 3（AS3）构造流程中创建独立的 `Button`，加入现有 `VBox` 并绑定选择事件。游戏的 Scaleform GFx 负责绘制、黄色焦点和布局。edloader 负责加载 DLL，DLL 负责在游戏读取面板时提供修改后的资源。
+以 Odyssey 4.5.0.0（r337337/r0）和 4.5.0.1（r337574/r0）的 1 号面板为例。**注册发生在游戏创建 `LocationPanelNew` 时。** EDUI-Plus 在该面板的 ActionScript 3（AS3）构造流程中创建独立的 `Button`，加入现有 `VBox` 并绑定选择事件。游戏的 Scaleform GFx 负责绘制、黄色焦点和布局。edloader 负责加载 DLL，DLL 负责在游戏读取面板时提供修改后的资源。
+
+## Reviewed game builds
+
+The executable profiles live in [game_builds.h](../src/compatibility/game_builds.h). A unique resource lookup signature and an exact expected RVA are checked before the hook is enabled.
+
+| Odyssey build | Executable SHA-256 | Resource lookup RVA | GetGenericParam dispatcher RVA | Evidence |
+| --- | --- | --- | --- | --- |
+| 4.5.0.0 (r337337/r0) | `acfbf3b2e497bb93390756dbb8c8e763982a22b14e790574a0f249bb1cbb18fd` | `0x6F71E0` | `0x45BF460` | Previously tested in game |
+| 4.5.0.1 (r337574/r0) | `ab682e9ac14c595729e260b7ee952b396672b0865a4a841f6782c51ed26d229e` | `0x6F7280` | `0x45BF740` | Executable, interface, and live SEARCH panel checks passed |
+
+Both profiles currently require the reviewed 630,274-byte cockpit CFX digest `aa06a5415d343fad25e876f7b341f20b5f5c90d357fb41ae4006b899d9196c3e`. A new executable profile does not imply that its panel resource stayed identical. If the in-memory panel does not match, the hook keeps the game's original panel and logs the skip.
 
 <a id="native-controls"></a>
 
@@ -120,7 +131,7 @@ Get-Content -LiteralPath "$loader\logs\EDUI-Plus.log" -Tail 60
 | `Expected one source anchor` | 对照同一版原件重新导出的类和 FFDec 版本，缩小到唯一上下文。保留单次命中断言 |
 | 加载清单有 EDUI-Plus，没有本次启动记录 | 检查实际 loader 根目录、设备创建转发及配置。仅清单条目无法证明初始化完成 |
 | `requires edloader, forwarding only` | 确认通过 edloader 加载。如果清单里已写插件名，核对当前进程实际使用的加载器根目录 |
-| 可执行文件或资源查找签名校验失败 | 核对游戏构建，重新检查原件与函数匹配。更新适配时一起复核 Python 的 `STOCK`、C++ 版本和原件条件及测试样本 |
+| `game executable is not a reviewed Odyssey build` 或资源查找签名校验失败 | 核对游戏构建档案，重新检查原件与函数匹配。更新适配时一起复核 [game_builds.h](../src/compatibility/game_builds.h)、Python 的 `STOCK`、资源函数特征码和测试样本 |
 | `resource lookup hook is active` 或 `observed GFx lookup` | 进入驾驶舱查看是否出现 `CockpitExternalPanel:gfx requested`。前两条只能证明查找入口可用 |
 | `panel not ready or stock buffer mismatch` 或 `local panel reconstruction failed` | 查看后续查询能否成功。持续失败时核对游戏版本、原始资源摘要与其他改动同一面板的插件 |
 | `replaced CockpitExternalPanel:gfx` 但界面异常 | 已确认字节替换。回读面板检查子控件顺序、可见性、事件及皮肤入口，再用游戏截图和按键复现验证 |

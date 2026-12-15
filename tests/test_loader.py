@@ -58,4 +58,4 @@ assert "device: first D3D11 device ready" in log
 if args.disabled:
     assert "config: disabled" in log and "resource:" not in log
 else:
-    assert "executable hash is not the reviewed" in log
+    assert "game executable is not a reviewed Odyssey build" in log

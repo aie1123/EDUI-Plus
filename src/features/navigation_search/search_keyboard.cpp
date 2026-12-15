@@ -15,13 +15,8 @@
 namespace edui_plus::search_keyboard {
 namespace {
 
-// The GetGenericParam dispatcher on the reviewed Odyssey build.
-constexpr std::uintptr_t communication_dispatch_rva = 0x45bf460;
 constexpr unsigned char communication_dispatch_entry[] = {
     0x40, 0x57, 0x41, 0x56, 0x48, 0x83, 0xec, 0x68, 0x48, 0x8b, 0x42, 0x30};
-// Bindings in Odyssey 4.5: slot 27 implements GetGenericParam inline.
-// Slot 28 calls GetMappedFontName. Never intercept its separate helper.
-constexpr unsigned get_parameter_method = 27;
 
 struct GfxValue {
   void *reserved[2];
@@ -62,6 +57,7 @@ communication_dispatch_fn original_communication_dispatch{};
 xinput_state_fn xinput_state{};
 HMODULE module{};
 runtime::log_callback log_line{};
+unsigned get_parameter_method{};
 std::mutex input_mutex;
 HHOOK message_hook{};
 DWORD window_thread{};
@@ -291,10 +287,12 @@ void __fastcall communication_dispatch(void *owner, GfxCall const *call) noexcep
 
 } // namespace
 
-bool initialize(HMODULE image, HMODULE plugin, runtime::log_callback log) noexcept {
-  auto *dispatcher = reinterpret_cast<unsigned char *>(image) + communication_dispatch_rva;
+bool initialize(HMODULE image, HMODULE plugin, std::uintptr_t dispatch_rva, unsigned generic_param_method,
+                runtime::log_callback log) noexcept {
+  auto *dispatcher = reinterpret_cast<unsigned char *>(image) + dispatch_rva;
   if (std::memcmp(dispatcher, communication_dispatch_entry, sizeof(communication_dispatch_entry))) return false;
   module = plugin;
+  get_parameter_method = generic_param_method;
   log_line = log;
   if (auto xinput = LoadLibraryExW(L"xinput1_4.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
     xinput_state = reinterpret_cast<xinput_state_fn>(GetProcAddress(xinput, "XInputGetState"));

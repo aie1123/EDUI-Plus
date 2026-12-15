@@ -11,7 +11,7 @@ Its first feature is a native search field in your ship's **Navigation** panel. 
 
 ## Install the test build
 
-**Target** · Windows x64, Elite Dangerous Odyssey **4.5.0.0 (r337337/r0)**, flat-screen mode. The exact executable and original panel are checked. A different build can leave SEARCH unavailable even if the displayed game version matches. The loader used for testing was **edloader v1.4.0**. VR is untested.
+**Target** · Windows x64, Elite Dangerous Odyssey **4.5.0.0 (r337337/r0)** and **4.5.0.1 (r337574/r0)**, flat-screen mode. Each executable is matched against its reviewed build profile. The original panel is checked separately at runtime. Odyssey 4.5.0.1 (r337574/r0) was verified in game with the SEARCH panel and keyboard filtering working. The loader used for testing was **edloader v1.4.0**. VR is untested.
 
 1. Close the game. Install [edloader from its releases](https://github.com/arturbac/edloader/releases) using the [edloader installation guide](https://github.com/arturbac/edloader/blob/main/doc/users.md#install). If edloader works already, keep your setup. Avoid overwriting another mod's `d3d11.dll`.
 2. Open this repository's **Releases** page, select the pre-release for your game build, expand **Assets** and download **`EDUI-Plus.dll`**. GitHub's **Source code** archives are for developers. If no DLL is listed, that build is unavailable for testing.
@@ -52,7 +52,7 @@ If SEARCH is missing, check `logs\edloader.log` for `EDUI-Plus.dll` in the chain
 | --- | --- |
 | `replaced CockpitExternalPanel:gfx` | The game received the patched panel in memory. |
 | `editor confirmed nonempty native text after filtering` | The field contained text after filtering. The plugin logs the event without the query. |
-| `game executable hash is not the reviewed` | The executable differs. Include the build number in your report. |
+| `game executable is not a reviewed Odyssey build` | The executable differs. Include the build number in your report. |
 
 Share only the relevant lines. Redact personal paths and commander names. Keep full logs, Journals, dumps and game assets private.
 
@@ -69,7 +69,7 @@ Set `enabled = 1` to re-enable it. To uninstall, remove only the `EDUI-Plus.dll`
 
 ## How the single DLL works
 
-EDUI-Plus 0.3.11 carries a binary delta. It uses the player's original cockpit panel in memory to build the modified panel. It checks the original data, reconstructed content and available space before applying changes. The DLL contains no complete cockpit movie and leaves game files on disk unchanged.
+EDUI-Plus 0.3.12 carries a binary delta. It uses the player's original cockpit panel in memory to build the modified panel. It checks the original data, reconstructed content and available space before applying changes. The DLL contains no complete cockpit movie and leaves game files on disk unchanged.
 
 This is an unofficial mod, unaffiliated with Frontier Developments. Review the [Elite Dangerous EULA](https://store.steampowered.com/eula/359320_eula_0) before use or distribution. Packaging a delta does not establish permission to redistribute game content.
 

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project("EDUI-Plus" VERSION 0.3.11 LANGUAGES C CXX RC)
+project("EDUI-Plus" VERSION 0.3.12 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,6 +29,7 @@ set(plugin_sources
   src/plugin/proxy.cpp
   src/plugin/EDUI-Plus.def
   src/plugin/EDUI-Plus.rc.in
+  src/compatibility/game_builds.h
   src/runtime/runtime.cpp
   src/runtime/runtime.h
   src/runtime/log_callback.h

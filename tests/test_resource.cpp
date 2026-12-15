@@ -1,6 +1,7 @@
 // Standalone fixture. Never run game code. Use the real panel bytes in private heap storage.
 #include "scaleform/scaleform_resource_patch.cpp"
 #include "features/navigation_search/search_keyboard.cpp"
+#include "compatibility/game_builds.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -26,19 +27,34 @@ void print(std::wstring_view message) noexcept { std::wcout << message << '\n'; 
 // The next id belongs to the next name, even when the two are adjacent.
 unsigned registered_method(HMODULE image, const char *expected) {
   auto *base = reinterpret_cast<const unsigned char *>(image);
+  auto *dos = reinterpret_cast<IMAGE_DOS_HEADER const *>(base);
+  CHECK(dos->e_magic == IMAGE_DOS_SIGNATURE);
+  auto *nt = reinterpret_cast<IMAGE_NT_HEADERS64 const *>(base + dos->e_lfanew);
+  CHECK(nt->Signature == IMAGE_NT_SIGNATURE && nt->OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC);
+  auto *section = IMAGE_FIRST_SECTION(const_cast<IMAGE_NT_HEADERS64 *>(nt));
+  unsigned char const *text_section{};
+  size_t text_size{};
+  for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++section) {
+    if (memcmp(section->Name, ".text", 5) == 0) {
+      text_section = base + section->VirtualAddress;
+      text_size = section->Misc.VirtualSize;
+      break;
+    }
+  }
+  CHECK(text_section && text_size);
   auto dword = [](const unsigned char *p) {
     int32_t value{};
     memcpy(&value, p, sizeof(value));
     return value;
   };
   int slot = -1;
-  for (auto *pc = base + 0x45b5080; pc < base + 0x45b5b00; ++pc) {
+  for (auto *pc = text_section; pc < text_section + text_size; ++pc) {
     if (!memcmp(pc, "\x41\xb9", 2)) slot = dword(pc + 2);  // mov r9d, id
     if (memcmp(pc, "\xff\x90\x28\x01\x00\x00", 6) || slot < 0) continue;
     for (auto *name = pc + 6; name < pc + 45; ++name) {
       if (memcmp(name, "\x4c\x8d\x05", 3)) continue;
-      auto *text = reinterpret_cast<const char *>(name + 7 + dword(name + 3));
-      if (!strcmp(text, expected)) {
+      auto *method_name = reinterpret_cast<const char *>(name + 7 + dword(name + 3));
+      if (!strcmp(method_name, expected)) {
         CHECK(slot < 34);
         std::cout << expected << " registered slot " << slot << std::endl;
         return static_cast<unsigned>(slot);
@@ -51,20 +67,22 @@ unsigned registered_method(HMODULE image, const char *expected) {
 }
 
 unsigned param_slot{}, event_slot{}, font_slot{};
-void test_binding(HMODULE image) {
+void test_binding(HMODULE image, edui_plus::compatibility::game_build_profile const &build) {
   namespace kb = edui_plus::search_keyboard;
   param_slot = registered_method(image, "GetGenericParam");
   event_slot = registered_method(image, "SendEventToGame");
   font_slot = registered_method(image, "GetMappedFontName");
-  CHECK(param_slot == kb::get_parameter_method);
+  CHECK(param_slot == build.get_generic_param_method);
+  kb::get_parameter_method = param_slot;
   CHECK(font_slot != param_slot && event_slot != param_slot);
   // Both the binding and the dispatcher's number-return case must agree.
   auto *base = reinterpret_cast<const unsigned char *>(image);
   uint32_t branch{};
-  memcpy(&branch, base + 0x45bfcb0 + 4 * param_slot, sizeof(branch));
-  CHECK(branch == 0x45bfb59);
+  memcpy(&branch, base + build.communication_dispatch_rva + 0x850 + 4 * param_slot, sizeof(branch));
+  CHECK(branch == build.communication_dispatch_rva + 0x6f9);
   CHECK(!memcmp(base + branch, "\x48\x8b\x42\x20\x8b\x48\x18\x48\x8b\x50\x20", 11));
-  CHECK(!memcmp(base + 0x45bfbf8, "\xf2\x0f\x11\x77\x20\xba\x05\x00\x00\x00", 10));
+  CHECK(!memcmp(base + build.communication_dispatch_rva + 0x798,
+                "\xf2\x0f\x11\x77\x20\xba\x05\x00\x00\x00", 10));
 }
 
 namespace kb = edui_plus::search_keyboard;
@@ -211,19 +229,22 @@ void test_keyboard_messages() {
 
 int wmain(int argc, wchar_t **argv) try {
   CHECK(argc == 4);
-  CHECK(game_matches(argv[1]));
-  CHECK(!game_matches(argv[0]));
+  auto const *build = identify_game_build(argv[1]);
+  CHECK(build);
+  CHECK(!identify_game_build(argv[0]));
+  std::wcout << L"PASS reviewed game " << build->version.data() << std::endl;
   // Read-only image mapping, no Windows loader or entry point.
   auto file = CreateFileW(argv[1], GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
   auto mapping = CreateFileMappingW(file, nullptr, PAGE_READONLY | SEC_IMAGE_NO_EXECUTE, 0, 0, nullptr);
   CHECK(mapping);
   auto image = static_cast<HMODULE>(MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0));
   CHECK(image);
-  CHECK(!memcmp(reinterpret_cast<unsigned char *>(image) + edui_plus::search_keyboard::communication_dispatch_rva,
+  CHECK(!memcmp(reinterpret_cast<unsigned char *>(image) + build->communication_dispatch_rva,
                 edui_plus::search_keyboard::communication_dispatch_entry,
                 sizeof(edui_plus::search_keyboard::communication_dispatch_entry)));
-  CHECK(locate_find_function(image) == reinterpret_cast<uintptr_t>(image) + kExpectedFindRva);
-  test_binding(image);
+  CHECK(locate_find_function(image, build->resource_lookup_rva) ==
+        reinterpret_cast<uintptr_t>(image) + build->resource_lookup_rva);
+  test_binding(image, *build);
   UnmapViewOfFile(image);
   CloseHandle(mapping);
   CloseHandle(file);

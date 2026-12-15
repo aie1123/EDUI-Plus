@@ -4,6 +4,7 @@
 | --- | --- |
 | [plugin](plugin/) | DLL entry point, D3D11 exports, Windows file metadata, and third-party notices |
 | [runtime](runtime/) | One-time startup, edloader configuration, logging, and forwarding to the next renderer |
+| [compatibility](compatibility/) | Exact executable profiles and the per-build resource and communication function locations |
 | [scaleform](scaleform/) | Game version checks, Scaleform resource lookup, and in-memory panel reconstruction |
 | [features/navigation_search](features/navigation_search/) | Navigation search, keyboard input, controller support, and focus management |
 
