@@ -73,14 +73,14 @@ this.searchButton.addEventListener(ButtonEvent.SELECT,this.onSearchButtonSelect)
 
 ### 迁移到其他界面
 
-先确认目标 GFx 资源名、控件类、父容器、已有动作和退出时机。当前运行库只接受 `CockpitExternalPanel:gfx`。若目标属于另一个资源，例如空间站市场，先单独确认其资源和数据来源，再为它建立独立的原件校验、补丁与回读测试。导航面板的类名、数据字段和事件只能作为查找线索。
+先确认目标 GFx 资源名、控件类、父容器、已有动作和退出时机。运行库分别识别并校验 `CockpitExternalPanel:gfx` 和 Odyssey 4.5.0.1 的 `TradeCargoMenu2:gfx`。市场补丁改动 `components.Content`、`components.MarketItemsContainer` 和原生 `InputFieldSkin`，为 FILTERS 下方注册搜索控件，并按当前 BUY 或 SELL 状态筛选对应的原始数据提供器。点选结果仍由原列表发送商品 ID。黑市复用该面板和同一控件。载具管理市场当前不应用这个搜索过滤。
 
 ## 资源如何进入游戏
 
-1. [build_panel_resource.py](../tools/build_panel_resource.py) 校验本机 `build/stock.cfx` 的 SHA-256，解压 Scaleform 资源，只导出目标面板与输入框皮肤。补丁的文本锚点必须恰好命中一次。
-2. FFDec 导入修改后的脚本。构建器核对 DoABC 字节码块以外的标签，保留原版尾部数据和 CFX 版本，只压缩文件头之后的正文。重新解压回读后，在开发机构建目录输出参考 CFX、`panel_delta.h` 和 `verified.as`。只有二进制差分编入 DLL。
+1. [build_panel_resource.py](../tools/build_panel_resource.py) 和 `build_market_resource.py` 分别校验本机原始面板摘要。市场资源只接受经审阅的 Odyssey 4.5.0.1 CFX。两个补丁都对 AS3 源码锚点要求恰好命中一次。
+2. FFDec 导入修改后的脚本。构建器核对 DoABC 字节码块以外的标签，保留原版尾部数据和 CFX 版本，只压缩文件头之后的正文。重新解压回读后，在本地构建目录输出参考 CFX 和各自的差分头文件。只有二进制差分编入 DLL。
 3. [proxy.cpp](../src/plugin/proxy.cpp) 转发设备创建，[runtime.cpp](../src/runtime/runtime.cpp) 执行初始化。启用时，[scaleform_resource_patch.cpp](../src/scaleform/scaleform_resource_patch.cpp) 校验当前游戏可执行文件，确认资源查找函数唯一且位置符合预期，再通过 MinHook 接入资源查找。
-4. `hook_find_resource` 先调用原函数，再匹配目标资源全名。通过检查后，`replace_movie` 在内存中用本机原件重建修改后的面板，确认可写范围和容量后，放入游戏拥有的缓冲区并更新长度。原指针仍由游戏管理，已替换的内容可重复识别。若校验或重建失败，原界面保持不变。游戏磁盘文件不会被修改。
+4. `hook_find_resource` 先调用原函数，再匹配目标资源全名。通过对应资源的检查后，`replace_movie` 在内存中用本机原件重建修改后的面板，确认可写范围和容量后，放入游戏拥有的缓冲区并更新长度。原指针仍由游戏管理，已替换的内容可重复识别。若校验或重建失败，原界面保持不变。游戏磁盘文件不会被修改。
 
 产物使用静态链接的 libdeflate 在进程内重建资源，不向玩家附带完整 CFX。玩家安装时只需要 `EDUI-Plus.dll`，并须预先安装 edloader。差分仍源自本机游戏资源。DLL 仅不含完整面板的事实不等于自动获得发行游戏内容的许可，正式公开前须由仓库维护者决定许可及分发政策。
 

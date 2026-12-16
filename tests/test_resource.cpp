@@ -228,7 +228,11 @@ void test_keyboard_messages() {
 }
 
 int wmain(int argc, wchar_t **argv) try {
+#ifdef EDUI_PLUS_MARKET_RESOURCE
+  CHECK(argc == 6);
+#else
   CHECK(argc == 4);
+#endif
   auto const *build = identify_game_build(argv[1]);
   CHECK(build);
   CHECK(!identify_game_build(argv[0]));
@@ -304,6 +308,37 @@ int wmain(int argc, wchar_t **argv) try {
   CHECK(std::equal(cfx_bytes.begin(), cfx_bytes.end(), buffer.begin()));
   CHECK(std::equal(buffer.begin()+movie.count, buffer.end(), stock.begin()+movie.count));
   CHECK(replace_movie(&fixture) == result::current);
+#ifdef EDUI_PLUS_MARKET_RESOURCE
+  const auto cockpit_cache = cfx_bytes;
+  std::ifstream market_input(fs::path(argv[4]), std::ios::binary);
+  CHECK(market_input);
+  const Bytes market_stock(std::istreambuf_iterator<char>{market_input}, {});
+  CHECK(market_stock.size() == market_recipe.stock_size);
+  std::ifstream market_reference(fs::path(argv[5]), std::ios::binary);
+  CHECK(market_reference);
+  const Bytes packed_market(std::istreambuf_iterator<char>{market_reference}, {});
+  Bytes expected_market(market_recipe.target_length), actual_market(market_recipe.target_length);
+  CHECK(unpack(packed_market, expected_market));
+  auto market_buffer = market_stock;
+  movie = {market_buffer.data(), static_cast<DWORD>(market_buffer.size())};
+  CHECK(call(nullptr, &name, 42) == &fixture && market_buffer == market_stock);
+  constexpr char market_name[] = "TradeCargoMenu2:gfx";
+  name->length = sizeof(market_name) - 1;
+  std::memcpy(str + offsetof(cobra_string, characters), market_name, sizeof(market_name));
+  market_buffer[400] ^= 1;
+  CHECK(call(nullptr, &name, 42) == &fixture && market_bytes.empty());
+  CHECK(movie.count == market_stock.size() && market_buffer[400] != market_stock[400]);
+  market_buffer[400] ^= 1;
+  CHECK(call(nullptr, &name, 42) == &fixture && movie.count == market_bytes.size());
+  CHECK(movie.count <= market_stock.size() && movie.bytes == market_buffer.data());
+  CHECK(unpack(std::span(market_buffer).first(movie.count), actual_market) &&
+        actual_market == expected_market);
+  CHECK(std::equal(market_buffer.begin()+movie.count, market_buffer.end(), market_stock.begin()+movie.count));
+  CHECK(replace_movie(&fixture, market_recipe, market_bytes) == result::current);
+  CHECK(cfx_bytes == cockpit_cache);
+  std::cout << "PASS market reconstruction: " << movie.count << " bytes packed, "
+            << actual_market.size() << " bytes match FFDec output\n";
+#endif
   CHECK(MH_DisableHook(target) == MH_OK && MH_Uninitialize() == MH_OK);
   test_dispatch_delivery();
   test_keyboard_messages();

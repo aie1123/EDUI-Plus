@@ -2,16 +2,35 @@
 
 **EDUI-Plus is a mod for customizing and enhancing the Elite Dangerous user interface. It is currently in development.**
 
-Its first feature is a native search field in your ship's **Navigation** panel. Open panel 1, choose **SEARCH** below **SET FILTERS**, and type part of a destination name. The list updates as you type and keeps your category filters.
+EDUI-Plus adds native search to your ship's **Navigation** panel and station **Commodities Market**. In the market, search filters the active **BUY** or **SELL** commodity list. It also works in the **Black Market**. The search uses Elite's native interface controls and input.
 
 [简体中文安装与测试指南](README.zh-CN.md) · [Developer guide](#build-and-checks)
+
+## In-game screenshots
+
+Captured in Odyssey 4.5.0.1 with EDUI-Plus 0.3.13. They show the native market search in BUY, SELL, Black Market, and Navigation.
+
+| Commodities Market · BUY | Commodities Market · SELL |
+| --- | --- |
+| ![Commodities Market with a BIO search and matching BUY result](docs/images/commodity-market-buy-search.png) | ![Commodities Market with a HEL search and matching SELL results](docs/images/commodity-market-sell-search.png) |
+
+| Black Market | Ship Navigation |
+| --- | --- |
+| ![Black Market with the search field and native purple interface](docs/images/black-market-search.png) | ![Ship Navigation search beside the existing controls](docs/images/navigation-search.png) |
+
+## Roadmap
+
+- **Custom radio** — explore an in-game radio feature with configurable stations and playback controls.
+- **System Map Orrery View** — explore a redesign of the existing Orrery View, using the concept art as a visual direction while retaining the game's system-map context.
+
+These are development directions. Their implementation details and release timing are not set.
 
 > [!IMPORTANT]
 > **[edloader](https://github.com/arturbac/edloader) is required. Install it first.** EDUI-Plus uses edloader's plugin chain. Without edloader, SEARCH stays off. ED-UP, edworld, EDBF and ReShade are optional.
 
 ## Install the test build
 
-**Target** · Windows x64, Elite Dangerous Odyssey **4.5.0.0 (r337337/r0)** and **4.5.0.1 (r337574/r0)**, flat-screen mode. Each executable is matched against its reviewed build profile. The original panel is checked separately at runtime. Odyssey 4.5.0.1 (r337574/r0) was verified in game with the SEARCH panel and keyboard filtering working. The loader used for testing was **edloader v1.4.0**. VR is untested.
+**Target** · Windows x64, Elite Dangerous Odyssey **4.5.0.0 (r337337/r0)** and **4.5.0.1 (r337574/r0)**, flat-screen mode. Each executable and each modified panel resource is checked separately at runtime. Odyssey 4.5.0.1 (r337574/r0) was verified in game with Navigation, Commodities Market BUY/SELL search, and Black Market search. The loader used for testing was **edloader v1.4.0**. VR is untested.
 
 1. Close the game. Install [edloader from its releases](https://github.com/arturbac/edloader/releases) using the [edloader installation guide](https://github.com/arturbac/edloader/blob/main/doc/users.md#install). If edloader works already, keep your setup. Avoid overwriting another mod's `d3d11.dll`.
 2. Open this repository's **Releases** page, select the pre-release for your game build, expand **Assets** and download **`EDUI-Plus.dll`**. GitHub's **Source code** archives are for developers. If no DLL is listed, that build is unavailable for testing.
@@ -33,7 +52,7 @@ EDUI-Plus.dll
 
 **Upgrading from EDUI+** — Replace the existing `EDUI+.dll` entry in place. Move the old DLL and `EDUI+_cockpit.cfx` outside `plugins`. If you customized `config\edui.ini`, migrate its settings to `config\EDUI-Plus.ini` under `[EDUI-Plus]`. Leave `next_dll` empty for normal edloader chaining.
 
-## Try it in the cockpit
+## Try Navigation search in the cockpit
 
 1. While docked, open **panel 1 → NAVIGATION**. Find a visible destination and remember a few letters of its name.
 2. Focus **SEARCH** and press **Space** once with default bindings. Type those letters. Matching rows should remain, with **DISTANCE** still visible. Matching ignores case. The search covers the current list only.
@@ -41,6 +60,10 @@ EDUI-Plus.dll
 4. Apply a **SET FILTERS** category and try again. The **×** clear button should stay beside the filter control. Clearing the query should keep the category filter. Reopen the panel and check for a single SEARCH button.
 
 **XInput controller** — Use your normal UI navigation and Select bindings. While editing, press Up on the controller to open the character row. Left and Right move focus, Up changes page, Select inserts a character and Down enters the results.
+
+## Try search in the station market
+
+Open **Commodities Market** or **Black Market** and focus **SEARCH** below **FILTERS**. Enter a commodity name to filter the currently selected **BUY** or **SELL** list. Switching between BUY and SELL applies the same query to that side's list. Select a result to view it with the game's regular market actions. Use the search button again to clear the query. Carrier management lists are not part of the current market search.
 
 ## Report a test result
 
@@ -50,7 +73,8 @@ If SEARCH is missing, check `logs\edloader.log` for `EDUI-Plus.dll` in the chain
 
 | Log fragment | What it confirms |
 | --- | --- |
-| `replaced CockpitExternalPanel:gfx` | The game received the patched panel in memory. |
+| `replaced CockpitExternalPanel:gfx` | The game received the patched Navigation panel in memory. |
+| `replaced TradeCargoMenu2:gfx` | The game received the patched commodities and Black Market panel in memory. |
 | `editor confirmed nonempty native text after filtering` | The field contained text after filtering. The plugin logs the event without the query. |
 | `game executable is not a reviewed Odyssey build` | The executable differs. Include the build number in your report. |
 
@@ -69,7 +93,7 @@ Set `enabled = 1` to re-enable it. To uninstall, remove only the `EDUI-Plus.dll`
 
 ## How the single DLL works
 
-EDUI-Plus 0.3.12 carries a binary delta. It uses the player's original cockpit panel in memory to build the modified panel. It checks the original data, reconstructed content and available space before applying changes. The DLL contains no complete cockpit movie and leaves game files on disk unchanged.
+EDUI-Plus 0.3.13 carries binary deltas for the cockpit Navigation and station market panels. It uses the player's original resources in memory to build the modified panels. It checks each original resource, reconstructed content and available space before applying changes. The DLL contains no complete game movie and leaves game files on disk unchanged.
 
 This is an unofficial mod, unaffiliated with Frontier Developments. Review the [Elite Dangerous EULA](https://store.steampowered.com/eula/359320_eula_0) before use or distribution. Packaging a delta does not establish permission to redistribute game content.
 
@@ -77,9 +101,9 @@ This is an unofficial mod, unaffiliated with Frontier Developments. Review the [
 
 | Path | Purpose |
 | --- | --- |
-| [src](src/) | [Plugin architecture](src/README.md) and [Navigation search](src/features/navigation_search/) |
-| [tools](tools/) | Build the panel and check the game's navigation events |
-| [tests](tests/) | Search, resource, loader and offline replay checks |
+| [src](src/) | [Plugin architecture](src/README.md), [Navigation search](src/features/navigation_search/) and market search |
+| [tools](tools/) | Build both native panels and check the game's Navigation events |
+| [tests](tests/) | Navigation and market search, resource, loader and offline replay checks |
 | [offline/preview](offline/preview/) | Journal reader and its HTML template |
 | [offline/replay](offline/replay/) | Inspect saved Navigation frames |
 | [docs](docs/) | [Native UI guide](docs/native-ui.md) and [project glossary](CONTEXT.md) |
@@ -89,7 +113,7 @@ Keep local inputs `build/stock.cfx`, `build/ffdec/` and `build/ui-check-deps/` w
 
 ## Native controls
 
-The only permitted in-game implementation registers a separate SEARCH control with Elite's Navigation panel using the native SET FILTERS component. The game must own layout, highlighting, focus traversal and activation. Preserve the original filter action. Leave the panel untouched when registration is unavailable. No overlay, texture patch, simulated input or replacement of the filter action is permitted.
+The in-game search controls use Elite's native Scaleform components. Navigation adds SEARCH beside SET FILTERS. The station market adds SEARCH below FILTERS and keeps the BUY/SELL toggles and filter dialog intact. The game owns layout, highlighting, focus traversal and activation. Leave each panel untouched when its resource check fails. No overlay, texture patch, simulated input or replacement of an existing filter action is used.
 
 Acceptance requires the following checks in the game.
 
@@ -97,6 +121,7 @@ Acceptance requires the following checks in the game.
 2. Keyboard and controller navigation traverse SET FILTERS, SEARCH and GALAXY MAP in both directions. Each control retains its own action.
 3. Back from search restores focus to SEARCH. The original filter dialog and other tabs work independently.
 4. The game keeps controls aligned across FOV, resolution and aspect ratio changes.
+5. In the station market, a query filters the active BUY or SELL list and result selection keeps the original commodity ID and market action.
 
 ## Offline preview
 
@@ -164,27 +189,30 @@ Two callers of `SetDestinationData` use the same preceding helper. Its 18 visibl
 
 These steps are for developers. The Windows x64 build uses Visual Studio 2022 with Desktop development with C++, Windows SDK, CMake 3.25+, Python 3.13, zopfli 0.4.3, Node.js, Java and FFDec 26.6.0 with playerglobal.
 
-Start with a local copy of the reviewed stock CFX v12 at `build/stock.cfx` and FFDec at `build/ffdec/ffdec-cli.jar`. The repository omits game resources and the extraction step. Use your own matching game installation. Run in PowerShell from this repository. Set `$gameDir` to the directory containing `EliteDangerous64.exe` and `$loaderDll` to the actual edloader DLL you installed. The example uses edloader's default name. If another mod owns that filename, supply the path to edloader's own DLL.
+Start with a local copy of the reviewed stock cockpit CFX v12 at `build/stock.cfx`, the reviewed Odyssey 4.5.0.1 `TradeCargoMenu2:gfx` CFX at `build/references/TradeCargoMenu2_stock.cfx`, and FFDec at `build/ffdec/ffdec-cli.jar`. The repository omits game resources and their extraction step. Use resources from your own matching game installation. Run in PowerShell from this repository. Set `$gameDir` to the directory containing `EliteDangerous64.exe`, `$marketStock` to the local market CFX path, and `$loaderDll` to the actual edloader DLL you installed. The example uses edloader's default name. If another mod owns that filename, supply the path to edloader's own DLL.
 
 ```powershell
 $gameDir = 'D:\SteamLibrary\steamapps\common\Elite Dangerous\Products\elite-dangerous-odyssey-64'
+$marketStock = 'build\references\TradeCargoMenu2_stock.cfx'
 $loaderDll = Join-Path $gameDir 'd3d11.dll'
 py -3.13 -m pip install --target build/ui-check-deps zopfli==0.4.3
 py -3.13 -B tools/build_panel_resource.py
+py -3.13 -B tools/build_market_resource.py --stock $marketStock
 node tests/test_search.mjs
+node tests/test_market.mjs
 cmake --preset windows-release
 cmake --build --preset windows-release --target EDUI-Plus test_resource
-& '.\build\windows-release\Release\test_resource.exe' "$gameDir\EliteDangerous64.exe" build\stock.cfx 'build\native-package\EDUI-Plus_cockpit.cfx'
+& '.\build\windows-release\Release\test_resource.exe' "$gameDir\EliteDangerous64.exe" build\stock.cfx 'build\native-package\EDUI-Plus_cockpit.cfx' $marketStock 'build\native-package\EDUI-Plus_market.cfx'
 cmake --install build/windows-release --config Release --prefix build/release
-py -3.13 -B tests/test_release.py
+py -3.13 -B tests/test_release.py --market-stock $marketStock
 py -3.13 -B tests/test_loader.py $loaderDll
 py -3.13 -B tests/test_loader.py $loaderDll --disabled
 py -3.13 -B tests/test_loader.py $loaderDll --without-loader
 ```
 
-Regenerate the delta before compiling after any panel change. The builder verifies the original hash, imports the modified classes, preserves the trailer, reads the result back and writes a local reference CFX plus `panel_delta.h`. Only the delta goes into the DLL. CMake checks the SHA-256 of libdeflate v1.24 from its upstream archive or a cached `build/libdeflate-v1.24.tar.gz`.
+Regenerate both deltas before compiling after a panel change. Each builder verifies its original hash, imports the modified classes, preserves the trailer, reads the result back and writes a local reference CFX plus its delta header. Only the deltas go into the DLL. CMake checks the SHA-256 of libdeflate v1.24 from its upstream archive or a cached `build/libdeflate-v1.24.tar.gz`.
 
-The resource test checks the reviewed executable, keyboard routing and a byte-for-byte comparison between the reconstructed and reference panels after decompression. The release test checks the staged file and notices. WARP runs in separate processes and tests loading, disabling and the missing-loader fallback. These checks leave game timing, input focus and layout for [in-game testing](#try-it-in-the-cockpit).
+The resource test checks the reviewed executable, keyboard routing and a byte-for-byte comparison between the reconstructed and reference panels after decompression. The release test checks the staged file and notices. WARP runs in separate processes and tests loading, disabling and the missing-loader fallback. These checks leave game timing, input focus and layout for [in-game testing](#try-navigation-search-in-the-cockpit).
 
 For a pre-release, attach only **`build/release/EDUI-Plus.dll`**. Include its SHA-256 and the tested game and edloader versions in the release notes. Keep `build/native-package/` and all game files local.
 

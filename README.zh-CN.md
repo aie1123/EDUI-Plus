@@ -2,14 +2,33 @@
 
 **EDUI-Plus 是一款开发中的《Elite Dangerous》界面自定义与增强模组。**
 
-首个功能是奥德赛驾驶舱导航面板的原生 SEARCH 搜索框。输入地点名称的一部分即可实时筛选当前列表，游戏原有的类别筛选仍然生效。
+EDUI-Plus 为奥德赛驾驶舱 **NAVIGATION** 面板和空间站 **COMMODITIES MARKET** 添加原生搜索。在市场中，搜索会筛选当前 **BUY** 或 **SELL** 商品列表，也适用于 **BLACK MARKET**。控件和输入均使用 Elite 游戏内的原生界面机制。
+
+## 游戏内效果图
+
+以下截图来自 Odyssey 4.5.0.1 的实机运行，展示 BUY、SELL、BLACK MARKET 和驾驶舱 NAVIGATION 中的搜索功能。
+
+| 商品市场 · BUY | 商品市场 · SELL |
+| --- | --- |
+| ![商品市场 BUY 页面输入 BIO 并显示匹配商品](docs/images/commodity-market-buy-search.png) | ![商品市场 SELL 页面输入 HEL 并显示匹配商品](docs/images/commodity-market-sell-search.png) |
+
+| 黑市 | 驾驶舱导航 |
+| --- | --- |
+| ![黑市中的搜索框和原生紫色界面](docs/images/black-market-search.png) | ![驾驶舱导航面板中 SET FILTERS 下方的搜索按钮](docs/images/navigation-search.png) |
+
+## 后续路线
+
+- **自定义电台**：探索可配置电台和播放控制的游戏内电台功能。
+- **恒星系统地图 Orrery View 重构**：以概念图为视觉方向，探索改造游戏现有 Orrery View，同时保留它在恒星系统地图中的操作场景。
+
+以上属于开发规划，具体实现范围和发布日期尚未确定。
 
 > [!IMPORTANT]
 > **必须先安装 [edloader](https://github.com/arturbac/edloader)。** EDUI-Plus 通过 edloader 的插件加载链运行。没有 edloader 时会跳过游戏界面修改。ED-UP、edworld、EDBF 和 ReShade 都不是必要依赖。
 
 ## 玩家下载与安装
 
-目标环境为 Windows x64，《奥德赛》**4.5.0.0（r337337/r0）**和 **4.5.0.1（r337574/r0）**平面(屏幕)模式。两个程序版本均有独立校验档案，原始驾驶舱面板也会单独校验。4.5.0.1 已完成本地接口检查和游戏内验证，实测 SEARCH 面板及键盘输入筛选正常。使用 **edloader v1.4.0** 完成隔离加载测试。VR 尚未验证。
+目标环境为 Windows x64，《奥德赛》**4.5.0.0（r337337/r0）**和 **4.5.0.1（r337574/r0）**平面(屏幕)模式。程序版本和被修改的界面资源均会分别校验。4.5.0.1 已在游戏内验证 NAVIGATION、商品市场 BUY/SELL 搜索和黑市搜索。使用 **edloader v1.4.0** 完成隔离加载测试。VR 尚未验证。
 
 1. **先安装 edloader。** 从 [edloader Releases](https://github.com/arturbac/edloader/releases) 下载，并参照 [edloader 安装指南](https://github.com/arturbac/edloader/blob/main/doc/users.md#install) 配置。若已有正常工作的 edloader，请保留现有设置。不要覆盖其他模组正在使用的 `d3d11.dll`。
 2. 进入本仓库的 **Releases**，选择适合游戏构建的预发布版。在 **Assets** 中下载 **`EDUI-Plus.dll`**。如果预发布页面尚未提供 DLL，就还没有可供玩家测试的包。玩家无需下载 Source code 压缩包。
@@ -34,6 +53,10 @@ EDUI-Plus.dll
 
 **XInput 手柄**：使用游戏的界面方向键和确认绑定操作。编辑时按手柄上方向打开选字行，左右移动、上方向翻页、确认键输入字符、下方向进入结果列表。
 
+## 商品市场搜索
+
+打开空间站的 **COMMODITIES MARKET** 或 **BLACK MARKET**，选择 **FILTERS** 下方的 **SEARCH**。输入商品名称即可筛选当前 **BUY** 或 **SELL** 列表。切换 BUY 和 SELL 时会将当前搜索词用于另一侧列表。选中结果仍会调用游戏原本的商品详情和市场操作。再次按搜索按钮可清空搜索。航母管理列表当前不在支持范围内。
+
 ## 反馈问题
 
 在本仓库打开 **Issues → New issue**。请附上 EDUI-Plus、edloader 和游戏版本，屏幕分辨率、FOV、键鼠或手柄，以及同时运行的其他 UI 插件。描述操作步骤、预期结果和实际结果。不同分辨率、FOV 和控制器的实测尤其有帮助。
@@ -43,6 +66,7 @@ EDUI-Plus.dll
 | 日志片段 | 表示内容 |
 | --- | --- |
 | `replaced CockpitExternalPanel:gfx` | 游戏内存中已替换驾驶舱面板资源 |
+| `replaced TradeCargoMenu2:gfx` | 游戏内存中已替换商品市场与黑市面板资源 |
 | `editor confirmed nonempty native text after filtering` | 搜索文本已输入并执行筛选，插件不会记录具体查询词 |
 | `game executable is not a reviewed Odyssey build` | 游戏可执行文件与已知构建不匹配，请一并提供游戏构建号 |
 
@@ -59,6 +83,6 @@ enabled = 0
 
 ## 发布形式
 
-0.3.12 采用单 DLL 发布。DLL 包含面板差分，在玩家游戏运行时根据已校验的原始资源重建修改版，不包含完整面板文件，也不会修改硬盘上的游戏文件。此技术安排本身不代表已取得发行游戏资源的分发许可。项目目前是非官方模组，与 Frontier Developments 无关联。公开发布前应一并确认仓库许可及适用条款。
+0.3.13 采用单 DLL 发布。DLL 包含驾驶舱导航和空间站市场的面板差分，在玩家游戏运行时根据分别校验过的原始资源重建修改版，不包含完整面板文件，也不会修改硬盘上的游戏文件。此技术安排本身不代表已取得发行游戏资源的分发许可。项目目前是非官方模组，与 Frontier Developments 无关联。公开发布前应一并确认仓库许可及适用条款。
 
 English developer build instructions are in [README.md](README.md). See [the native UI implementation guide](docs/native-ui.md) for source-level details.

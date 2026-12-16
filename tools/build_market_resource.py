@@ -1,0 +1,75 @@
+"""Build a local market movie delta for the reviewed Odyssey 4.5.0.1 resource."""
+import argparse
+import hashlib
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import zlib
+
+from build_panel_resource import BUILD, checked, split_abc
+from panel_delta import write_delta
+from patch_market import CONTENT, MARKET, SKIN, patch_scripts
+
+STOCK = "c372fbb12cf9cc63e9721af65366cceced1adfd9d91cdab1bd2abced05e4c088"
+CLASSES = "components.Content,components.MarketItemsContainer,elite.skins.InputFieldSkin"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stock", type=Path, required=True)
+    parser.add_argument("--output-dir", type=Path, default=BUILD / "native-package")
+    parser.add_argument("--ffdec", type=Path, default=BUILD / "ffdec/ffdec-cli.jar")
+    parser.add_argument("--java", default="java")
+    args = parser.parse_args()
+    sys.path.insert(0, str(BUILD / "ui-check-deps"))
+    import zopfli.zlib
+
+    def ffdec(*params):
+        subprocess.run([args.java, "-jar", args.ffdec, "-onerror", "abort", *params], check=True)
+
+    stock = args.stock.read_bytes()
+    checked(hashlib.sha256(stock).hexdigest() == STOCK, "unreviewed stock market")
+    original = b"GFX" + stock[3:8] + zlib.decompress(stock[8:])
+    before, after, trailer = split_abc(original)
+    with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+        work = Path(tmp)
+        src, mod = work / "original.gfx", work / "modified.gfx"
+        src.write_bytes(original[:4] + struct.pack("<I", len(original)) + original[8:])
+        ffdec("-selectclass", CLASSES, "-export", "script", work, src)
+        patch_scripts(work / "scripts")
+        ffdec("-importScript", src, mod, work / "scripts")
+        movie = mod.read_bytes()
+        checked(movie[:4] == original[:4] and split_abc(movie) == (before, after, b""),
+                "unexpected non-ABC market modification")
+        body = movie[8:] + trailer
+        cfx = b"CFX" + movie[3:8] + zopfli.zlib.compress(body, numiterations=8)
+        checked(len(cfx) <= len(stock) and zlib.decompress(cfx[8:]) == body, "bad market CFX or too large")
+        final = work / "packed.gfx"
+        final.write_bytes(cfx)
+        verify = work / "verify"
+        ffdec("-selectclass", CLASSES, "-export", "script", verify, final)
+        content = (verify / "scripts" / CONTENT).read_text(encoding="utf-8")
+        market = (verify / "scripts" / MARKET).read_text(encoding="utf-8")
+        skin = (verify / "scripts" / SKIN).read_text(encoding="utf-8")
+        for token in ("id=\"searchButton\"", "icons.Search_16px", "onSearchButtonSelect",
+                      "TextInputBegin", "EDUI-Plus.Search.Read", "purpleButtonStyle",
+                      "MarketStates.MARKET_STATE_BUYFROM", "MarketStates.MARKET_STATE_SELLTO"):
+            checked(token in content, f"missing market control after compilation: {token}")
+        for token in ("this._buyDataProvider", "this._sellDataProvider", ".Translate(label)",
+                      "this.bindMarketSearch(_loc1_)", "onMarketItemSelect(this._state,_loc2_.id)"):
+            checked(token in market, f"missing market list behavior after compilation: {token}")
+        for token in ("beginSearchEditing", "endSearchEditing", "addFrameScript"):
+            checked(token in skin, f"missing market editor method: {token}")
+        out = args.output_dir
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "EDUI-Plus_market.cfx").write_bytes(cfx)
+        (out / "verified_market_content.as").write_text(content, encoding="utf-8")
+        (out / "verified_market_list.as").write_text(market, encoding="utf-8")
+        write_delta(out / "market_delta.h", stock[:8] + original[8:], cfx[:8] + body)
+        print(f"Verified market CFX v{cfx[3]}, {len(cfx)}/{len(stock)} bytes, trailer {len(trailer)}")
+
+
+if __name__ == "__main__":
+    main()

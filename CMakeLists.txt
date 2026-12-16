@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project("EDUI-Plus" VERSION 0.3.12 LANGUAGES C CXX RC)
+project("EDUI-Plus" VERSION 0.3.13 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -38,8 +38,11 @@ set(plugin_sources
   src/features/navigation_search/search_keyboard.cpp
   src/features/navigation_search/search_keyboard.h
   src/features/navigation_search/search_panel.as.inc
+  src/features/market_search/market_search.as.inc
+  src/features/market_search/market_list.as.inc
 )
 set_source_files_properties(src/plugin/EDUI-Plus.rc.in src/features/navigation_search/search_panel.as.inc
+  src/features/market_search/market_search.as.inc src/features/market_search/market_list.as.inc
   PROPERTIES HEADER_FILE_ONLY TRUE)
 source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}/src" FILES ${plugin_sources})
 add_library(EDUI-Plus SHARED "${CMAKE_CURRENT_BINARY_DIR}/EDUI-Plus.rc" ${plugin_sources})
@@ -62,6 +65,9 @@ target_compile_options(EDUI-Plus PRIVATE
 set(panel_dir "${CMAKE_SOURCE_DIR}/build/native-package")
 if(NOT EXISTS "${panel_dir}/panel_delta.h")
   message(FATAL_ERROR "Generate build/native-package/panel_delta.h with tools/build_panel_resource.py first. See README.md.")
+endif()
+if(NOT EXISTS "${panel_dir}/market_delta.h")
+  message(FATAL_ERROR "Generate build/native-package/market_delta.h with tools/build_market_resource.py using your local market CFX. See README.md.")
 endif()
 target_include_directories(EDUI-Plus PRIVATE src "${panel_dir}")
 target_link_libraries(EDUI-Plus PRIVATE minhook libdeflate::libdeflate_static bcrypt user32)

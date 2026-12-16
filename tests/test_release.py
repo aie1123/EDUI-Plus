@@ -1,4 +1,5 @@
 """Check the exact files staged by cmake --install before making a release."""
+import argparse
 from hashlib import sha256
 from pathlib import Path
 import re
@@ -6,7 +7,11 @@ import zlib
 
 root = Path(__file__).resolve().parents[1]
 build = root / "build"
-stage = build / "release"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--stage", type=Path, default=build / "release")
+parser.add_argument("--market-stock", type=Path)
+args = parser.parse_args()
+stage = args.stage
 name = "EDUI-Plus.dll"
 files = [p.name for p in stage.iterdir()]
 if files != [name] or not (stage / name).is_file():
@@ -22,7 +27,10 @@ for notice in (root / "third_party/minhook/LICENSE.txt", build / "windows-releas
     text = notice.read_bytes()
     if not text or text not in dll:
         raise SystemExit(f"Missing embedded notice: {notice.name}")
-for path in (build / "stock.cfx", build / "native-package/EDUI-Plus_cockpit.cfx"):
+panels = [build / "stock.cfx", build / "native-package/EDUI-Plus_cockpit.cfx"]
+if args.market_stock:
+    panels.extend((args.market_stock, build / "native-package/EDUI-Plus_market.cfx"))
+for path in panels:
     movie = path.read_bytes()
     if movie in dll or zlib.decompress(movie[8:]) in dll:
         raise SystemExit(f"Full panel embedded: {path.name}")

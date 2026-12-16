@@ -13,7 +13,6 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -73,6 +72,34 @@ static_assert(original_length > 8 && target_length > 8 && target_length < 8 * 10
 
 using Bytes = std::vector<std::uint8_t>;
 
+struct PanelRecipe {
+  std::size_t stock_size;
+  char const *stock_sha;
+  std::size_t original_length;
+  std::size_t target_length;
+  char const *target_sha;
+  std::span<const Segment> segments;
+  std::span<const std::uint8_t> literals;
+};
+
+constexpr PanelRecipe cockpit_recipe{
+    stock_size, stock_sha256, original_length, target_length, target_sha256, segments, literals};
+
+#if __has_include("market_delta.h")
+#define EDUI_PLUS_MARKET_RESOURCE
+namespace market_delta {
+#include "market_delta.h"
+}
+static_assert(market_delta::original_length > 8 && market_delta::target_length > 8 &&
+              market_delta::target_length < 8 * 1024 * 1024);
+constexpr PanelRecipe market_recipe{
+    369877, "c372fbb12cf9cc63e9721af65366cceced1adfd9d91cdab1bd2abced05e4c088",
+    market_delta::original_length, market_delta::target_length, market_delta::target_sha256,
+    market_delta::segments, market_delta::literals};
+Bytes market_bytes;
+std::atomic_flag logged_market_lookup{}, logged_market_success{}, logged_market_skip{};
+#endif
+
 bool unpack(std::span<const std::uint8_t> movie, Bytes &raw) {
   if (movie.size() <= 8 || raw.size() <= 8 || std::memcmp(movie.data(), "CFX", 3)) return false;
   std::unique_ptr<libdeflate_decompressor, decltype(&libdeflate_free_decompressor)>
@@ -86,7 +113,8 @@ bool unpack(std::span<const std::uint8_t> movie, Bytes &raw) {
 }
 
 bool apply_delta(std::span<const std::uint8_t> original, std::span<const Segment> recipe,
-                 std::span<const std::uint8_t> changes, Bytes &output) noexcept {
+                 std::span<const std::uint8_t> changes, Bytes &output,
+                 char const *expected_sha = target_sha256) noexcept {
   size_t cursor = 0;
   for (const auto &part : recipe) {
     auto source = part.literal ? changes : original;
@@ -96,27 +124,29 @@ bool apply_delta(std::span<const std::uint8_t> original, std::span<const Segment
     cursor += part.length;
   }
   return cursor == output.size() &&
-         digest_matches(output.data(), static_cast<ULONG>(output.size()), target_sha256);
+         digest_matches(output.data(), static_cast<ULONG>(output.size()), expected_sha);
 }
 
 // Called once under resource_lock after authenticating the original panel.
 // All work stays in temporary buffers until both the recipe and repack pass.
-bool reconstruct_panel(std::span<const std::uint8_t> stock) noexcept {
+bool reconstruct_panel(std::span<const std::uint8_t> stock, PanelRecipe const &recipe = cockpit_recipe,
+                       Bytes &cache = cfx_bytes) noexcept {
   try {
-    Bytes original(original_length), modified(target_length);
-    if (!unpack(stock, original) || !apply_delta(original, segments, literals, modified)) return false;
+    Bytes original(recipe.original_length), modified(recipe.target_length);
+    if (!unpack(stock, original) ||
+        !apply_delta(original, recipe.segments, recipe.literals, modified, recipe.target_sha)) return false;
     std::unique_ptr<libdeflate_compressor, decltype(&libdeflate_free_compressor)>
         codec(libdeflate_alloc_compressor(9), libdeflate_free_compressor);
     if (!codec) return false;
-    Bytes packed(stock_size);
+    Bytes packed(recipe.stock_size);
     std::memcpy(packed.data(), modified.data(), 8);
     const size_t size = libdeflate_zlib_compress(codec.get(), modified.data()+8, modified.size()-8,
                                                 packed.data()+8, packed.size()-8);
     if (!size) return false;
     packed.resize(size+8);
-    original.resize(target_length);
+    original.resize(recipe.target_length);
     if (!unpack(packed, original) || original != modified) return false;
-    cfx_bytes.swap(packed);
+    cache.swap(packed);
     return true;
   } catch (...) {
     return false;
@@ -198,8 +228,9 @@ bool writable(void const *address, size_t size) noexcept {
 
 enum class result { skipped, current, changed };
 
-result replace_movie(resource_entry *entry) noexcept {
-  if (!entry || cfx_bytes.size() > stock_size) return result::skipped;
+result replace_movie(resource_entry *entry, PanelRecipe const &recipe = cockpit_recipe,
+                     Bytes &cache = cfx_bytes) noexcept {
+  if (!entry || cache.size() > recipe.stock_size) return result::skipped;
   const auto raw = entry->data_ptr;
   if (!raw || (raw & 7)) return result::skipped;
   auto *header = reinterpret_cast<unsigned char *>(raw);
@@ -208,18 +239,18 @@ result replace_movie(resource_entry *entry) noexcept {
     if (!writable(header, offset + 12)) break;
     DWORD size{};
     memcpy(&size, header + offset + 8, sizeof(size));
-    if (size != stock_size && (cfx_bytes.empty() || size != cfx_bytes.size())) continue;
+    if (size != recipe.stock_size && (cache.empty() || size != cache.size())) continue;
     void *data{};
     memcpy(&data, header + offset, sizeof(data));
     if (!writable(data, size)) continue;
-    if (size == cfx_bytes.size() && !memcmp(data, cfx_bytes.data(), size)) return result::current;
-    if (size != stock_size || !digest_matches(data, size, stock_sha256)) continue;
-    if (cfx_bytes.empty() && !reconstruct_panel({static_cast<const std::uint8_t *>(data), size})) {
+    if (size == cache.size() && !memcmp(data, cache.data(), size)) return result::current;
+    if (size != recipe.stock_size || !digest_matches(data, size, recipe.stock_sha)) continue;
+    if (cache.empty() && !reconstruct_panel({static_cast<const std::uint8_t *>(data), size}, recipe, cache)) {
       if (log_line) log_line(L"resource: local panel reconstruction failed, original panel retained");
       return result::skipped;
     }
-    size = static_cast<DWORD>(cfx_bytes.size());
-    memcpy(data, cfx_bytes.data(), size);
+    size = static_cast<DWORD>(cache.size());
+    memcpy(data, cache.data(), size);
     memcpy(header + offset + 8, &size, sizeof(size));
     return result::changed;
   }
@@ -234,6 +265,20 @@ resource_entry *__fastcall hook_find_resource(void *domain, cobra_string **name_
   size_t n = name->length;
   if (_strnicmp(chars + n - 4, ":gfx", 4)) return entry;
   if (!logged_gfx.test_and_set()) log_line(L"resource: observed GFx lookup");
+#ifdef EDUI_PLUS_MARKET_RESOURCE
+  constexpr char market_key[] = "TradeCargoMenu2:gfx";
+  if (n == sizeof(market_key) - 1 && _strnicmp(chars, market_key, n) == 0) {
+    if (!logged_market_lookup.test_and_set()) log_line(L"resource: TradeCargoMenu2:gfx requested");
+    AcquireSRWLockExclusive(&resource_lock);
+    auto status = replace_movie(entry, market_recipe, market_bytes);
+    ReleaseSRWLockExclusive(&resource_lock);
+    if (status == result::changed && !logged_market_success.test_and_set())
+      log_line(L"resource: replaced TradeCargoMenu2:gfx with native commodity SEARCH panel CFX");
+    if (status == result::skipped && !logged_market_skip.test_and_set())
+      log_line(L"resource: market panel not ready or stock buffer mismatch, skipped, will retry on lookup");
+    return entry;
+  }
+#endif
   constexpr char key[] = "CockpitExternalPanel:gfx";
   if (n != sizeof(key) - 1 || _strnicmp(chars, key, n)) return entry;
   if (!logged_lookup.test_and_set()) log_line(L"resource: CockpitExternalPanel:gfx requested");
