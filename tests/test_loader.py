@@ -8,13 +8,14 @@ import tempfile
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("loader", type=Path, help="Path to edloader's DLL, or a game folder with d3d11_edloader.dll")
+parser.add_argument("--stage", type=Path, help="Directory containing the staged plugin to exercise")
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--disabled", action="store_true")
 mode.add_argument("--without-loader", action="store_true")
 args = parser.parse_args()
 
 build = Path(__file__).resolve().parents[1] / "build"
-release = build / "release"
+release = args.stage or build / "release"
 runs = build / "test-runs" / "loader"
 runs.mkdir(parents=True, exist_ok=True)
 root = Path(tempfile.mkdtemp(prefix="edui-plus-loader-", dir=runs))

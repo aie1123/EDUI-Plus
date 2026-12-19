@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project("EDUI-Plus" VERSION 0.3.13 LANGUAGES C CXX RC)
+project("EDUI-Plus" VERSION 0.3.15 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,6 +23,20 @@ set(LIBDEFLATE_BUILD_GZIP OFF)
 set(LIBDEFLATE_BUILD_STATIC_LIB ON)
 FetchContent_MakeAvailable(libdeflate)
 set_property(DIRECTORY "${libdeflate_SOURCE_DIR}" PROPERTY EXCLUDE_FROM_ALL TRUE)
+# Parse the local Market.json without initializing COM on the game's UI thread.
+set(json_archive "${CMAKE_SOURCE_DIR}/build/yyjson-0.12.0.tar.gz")
+if(NOT EXISTS "${json_archive}")
+  set(json_archive "https://codeload.github.com/ibireme/yyjson/tar.gz/refs/tags/0.12.0")
+endif()
+FetchContent_Declare(yyjson
+  URL "${json_archive}"
+  URL_HASH SHA256=b16246f617b2a136c78d73e5e2647c6f1de1313e46678062985bdcf1f40bb75d
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+set(YYJSON_INSTALL OFF CACHE BOOL "" FORCE)
+set(YYJSON_DISABLE_WRITER ON CACHE BOOL "" FORCE)
+set(YYJSON_DISABLE_UTILS ON CACHE BOOL "" FORCE)
+set(YYJSON_DISABLE_INCR_READER ON CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(yyjson)
 configure_file(src/plugin/EDUI-Plus.rc.in EDUI-Plus.rc @ONLY)
 
 set(plugin_sources
@@ -40,6 +54,8 @@ set(plugin_sources
   src/features/navigation_search/search_panel.as.inc
   src/features/market_search/market_search.as.inc
   src/features/market_search/market_list.as.inc
+  src/features/market_search/market_aliases.h
+  src/features/market_search/market_aliases.cpp
 )
 set_source_files_properties(src/plugin/EDUI-Plus.rc.in src/features/navigation_search/search_panel.as.inc
   src/features/market_search/market_search.as.inc src/features/market_search/market_list.as.inc
@@ -70,7 +86,7 @@ if(NOT EXISTS "${panel_dir}/market_delta.h")
   message(FATAL_ERROR "Generate build/native-package/market_delta.h with tools/build_market_resource.py using your local market CFX. See README.md.")
 endif()
 target_include_directories(EDUI-Plus PRIVATE src "${panel_dir}")
-target_link_libraries(EDUI-Plus PRIVATE minhook libdeflate::libdeflate_static bcrypt user32)
+target_link_libraries(EDUI-Plus PRIVATE minhook libdeflate::libdeflate_static bcrypt user32 shell32 ole32 yyjson)
 set_target_properties(EDUI-Plus PROPERTIES
   PREFIX ""
   OUTPUT_NAME "${PROJECT_NAME}"
@@ -92,8 +108,8 @@ target_link_libraries(navigation_preview PRIVATE windowsapp)
 add_executable(panel_replay EXCLUDE_FROM_ALL offline/replay/panel_replay.cpp offline/replay/navigation_panel.cpp)
 target_compile_options(panel_replay PRIVATE /W4 /EHsc /permissive-)
 
-add_executable(test_resource EXCLUDE_FROM_ALL tests/test_resource.cpp)
+add_executable(test_resource EXCLUDE_FROM_ALL tests/test_resource.cpp src/features/market_search/market_aliases.cpp)
 target_include_directories(test_resource PRIVATE src "${panel_dir}")
 target_compile_definitions(test_resource PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
 target_compile_options(test_resource PRIVATE /W4 /EHsc /permissive-)
-target_link_libraries(test_resource PRIVATE minhook libdeflate::libdeflate_static bcrypt user32)
+target_link_libraries(test_resource PRIVATE minhook libdeflate::libdeflate_static bcrypt user32 shell32 ole32 yyjson)

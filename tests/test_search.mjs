@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import assert from "node:assert/strict";
 const src = fs.readFileSync(process.argv[2] || "build/native-package/verified.as", "utf8").replaceAll("\r", "");
+const partner = process.argv.includes("--partner");
 const calls=[], listeners=new Map();
 const keyboard={confirmed:0, available:true, active:false, pending:[], controllerUp:false, lost:false};
 function dispatcher(){
@@ -45,6 +46,7 @@ Object.assign(Button.prototype,{
 const UIApplication={instance:{},communicationManager:{
     GetGenericParam(name){
        switch(name){
+          case "EDUI-Plus.Search.PanelVersion": return keyboard.version;
           case "EDUI-Plus.Search.Open":
              assert(!keyboard.active);
              return (keyboard.active=keyboard.available)?1:0;
@@ -104,13 +106,29 @@ const skin=panel.searchInput.skin={textField:field,
    }};
 for(const match of src.matchAll(/^      private function (\w+)\((.*)\) : \w+\n      \{\n([\s\S]*?)^      \}/gm)){
    const [,name,args,body]=match;
-   if(!/Search|filteredDestinations|handeLocationListChanged|onClearFiltersSelect/.test(name))continue;
+   if(!/Search|filteredDestinations|handeLocationListChanged|onClearFiltersSelect|onPartnerSelect/.test(name))continue;
    const js=body.replace(/(var \w+):[\w*]+/g,"$1").replace(/ as \w+/g,"").replace(/\bint\(/g,"Math.trunc(").replace("for each(var item in items)","for(const item of items)");
    panel[name]=eval("(function("+args.replace(/:[*\w]+/g,"")+"){"+js+"})").bind(panel);
 }
 
 // Use the order from the packed movie and run its real filter visibility callbacks.
 const nav = Array.from(src.matchAll(/this\.navContainer\.addChild\(this\.(\w+)\);/g), m=>m[1]);
+if(partner){
+   assert.deepEqual(nav.slice(nav.indexOf("navSpacer")),["navSpacer","galaxymapLabel","galaxyMapbtn",
+      "systemmapLabel","systemMapbtn","partnerLabel","partnerButton","planetmapLabel","planetMapbtn"]);
+   panel.searchLabel={};
+   const original=()=>true;
+   for(const v of [undefined,0,2,1]){
+      keyboard.version=v;
+      panel.handleInputFunc=original;
+      panel.configureSharedSearch();
+      assert.equal(panel.searchButton.includeInLayoutAndVisible,v===1);
+      assert.equal(panel.searchLabel.includeInLayoutAndVisible,v===1);
+      if(v===1)assert(panel.handleInputFunc(null,{type:"down",buttonID:"other"},null));
+      else assert.equal(panel.handleInputFunc,original);
+      assert(!keyboard.active);
+   }
+}
 Object.assign(panel,{clearbtn:{},filtersbtn:{},destinationTracker:{setData(){}}});
 function checkFilterLayout(active) {
    assert.equal(panel.clearbtn.includeInLayout,active);
@@ -168,6 +186,23 @@ function returned(){
    assert(!panel.searchKeys.visible && !panel.searchInput.visible);
    assert(panel.headerLocationsLabel.visible && panel.headerDistanceLabel.visible);
    assert.equal(panel._dataProvider,rows);
+}
+
+if(partner){
+   let opened=0;
+   function dispatchEvent(event){
+      assert.equal(event.type,"FixturePartnerSelected");
+      assert(!keyboard.active && !panel._searching && !panel.searchInput.visible);
+      opened++;
+   }
+   // Run the re-exported handler with a local event sink.
+   const body=src.match(/private function onPartnerSelect\([^)]*\) : void\n      \{\n([\s\S]*?)^      \}/m)[1];
+   const select=new Function("dispatchEvent","Event",body).bind(panel,dispatchEvent,class{constructor(type){this.type=type}});
+   start();type("KALI");select();cleaned();
+   assert.equal(opened,1);
+   assert.equal(panel._dataProvider,rows);
+   select();assert.equal(opened,2);
+   console.log("PASS shared Navigation: companion action once, input released first, missing bridge hidden");
 }
 
 start();

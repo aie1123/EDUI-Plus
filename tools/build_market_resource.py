@@ -54,10 +54,10 @@ def main():
         market = (verify / "scripts" / MARKET).read_text(encoding="utf-8")
         skin = (verify / "scripts" / SKIN).read_text(encoding="utf-8")
         for token in ("id=\"searchButton\"", "icons.Search_16px", "onSearchButtonSelect",
-                      "TextInputBegin", "EDUI-Plus.Search.Read", "purpleButtonStyle",
+                      "TextInputBegin", "EDUI-Plus.Search.Read", "EDUI-Plus.Search.MarketRefresh", "purpleButtonStyle",
                       "MarketStates.MARKET_STATE_BUYFROM", "MarketStates.MARKET_STATE_SELLTO"):
             checked(token in content, f"missing market control after compilation: {token}")
-        for token in ("this._buyDataProvider", "this._sellDataProvider", ".Translate(label)",
+        for token in ("this._buyDataProvider", "this._sellDataProvider", ".Translate(label)", "EDUI-Plus.Search.MarketMatch.",
                       "this.bindMarketSearch(_loc1_)", "onMarketItemSelect(this._state,_loc2_.id)"):
             checked(token in market, f"missing market list behavior after compilation: {token}")
         for token in ("beginSearchEditing", "endSearchEditing", "addFrameScript"):

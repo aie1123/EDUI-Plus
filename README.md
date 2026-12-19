@@ -30,7 +30,7 @@ These are development directions. Their implementation details and release timin
 
 ## Install the test build
 
-**Target** · Windows x64, Elite Dangerous Odyssey **4.5.0.0 (r337337/r0)** and **4.5.0.1 (r337574/r0)**, flat-screen mode. Each executable and each modified panel resource is checked separately at runtime. Odyssey 4.5.0.1 (r337574/r0) was verified in game with Navigation, Commodities Market BUY/SELL search, and Black Market search. The loader used for testing was **edloader v1.4.0**. VR is untested.
+**Target** · Windows x64, flat-screen mode. EDUI-Plus 0.3.15 recognizes Odyssey **4.5.0.0 (r337337/r0)**, **4.5.0.1 (r337574/r0)** and **4.5.0.2 (r337764/r0)**. Each executable and panel resource is checked separately. Navigation, Commodities Market BUY/SELL and Black Market search were verified in game on 4.5.0.1. On 4.5.0.2 with **edloader v1.4.0** and Chinese localization, testers confirmed Navigation search and English queries in the BUY list. The SELL control appeared, but localized SELL and Black Market results still need testing. VR is untested.
 
 1. Close the game. Install [edloader from its releases](https://github.com/arturbac/edloader/releases) using the [edloader installation guide](https://github.com/arturbac/edloader/blob/main/doc/users.md#install). If edloader works already, keep your setup. Avoid overwriting another mod's `d3d11.dll`.
 2. Open this repository's **Releases** page, select the pre-release for your game build, expand **Assets** and download **`EDUI-Plus.dll`**. GitHub's **Source code** archives are for developers. If no DLL is listed, that build is unavailable for testing.
@@ -65,6 +65,12 @@ EDUI-Plus.dll
 
 Open **Commodities Market** or **Black Market** and focus **SEARCH** below **FILTERS**. Enter a commodity name to filter the currently selected **BUY** or **SELL** list. Switching between BUY and SELL applies the same query to that side's list. Select a result to view it with the game's regular market actions. Use the search button again to clear the query. Carrier management lists are not part of the current market search.
 
+**Localized markets** · Try an English fragment such as `POWER GEN` if Power Generators are listed in your language. Search checks displayed names and commodity symbols. When the game supplies only translated text, EDUI-Plus reads the name pairs in your local `Market.json` when you open SEARCH. It keeps these aliases in memory. The game still supplies every visible row. Some English names differ from the commodity symbol, so coverage varies. The keyboard editor accepts printable ASCII.
+
+## Using EDIHS with EDUI-Plus
+
+Both mods can replace the cockpit panel. To keep EDUI-Plus Navigation search, close the game and back up `mods/edihs_config.json` in the game directory. Set `inject_panel_buttons` to `false` and leave `standalone_host_enabled` set to `true`. This removes the EDIHS buttons from panels 1 and 4. Use the EDIHS hotkey instead. The default F9 binding corresponds to `toggle_hotkey_vk` set to `120`. Restart after editing. EDDN reporting is a separate EDIHS setting.
+
 ## Report a test result
 
 Open **Issues → New issue** in this repository. Include the EDUI-Plus, edloader and game versions, your resolution, FOV, input device and other active UI mods. Describe the steps, what you expected and what happened. Reports from different screen sizes and controllers are especially helpful.
@@ -76,6 +82,7 @@ If SEARCH is missing, check `logs\edloader.log` for `EDUI-Plus.dll` in the chain
 | `replaced CockpitExternalPanel:gfx` | The game received the patched Navigation panel in memory. |
 | `replaced TradeCargoMenu2:gfx` | The game received the patched commodities and Black Market panel in memory. |
 | `editor confirmed nonempty native text after filtering` | The field contained text after filtering. The plugin logs the event without the query. |
+| `English commodity alias matched` | At least one row matched an English commodity symbol or alias. |
 | `game executable is not a reviewed Odyssey build` | The executable differs. Include the build number in your report. |
 
 Share only the relevant lines. Redact personal paths and commander names. Keep full logs, Journals, dumps and game assets private.
@@ -93,7 +100,7 @@ Set `enabled = 1` to re-enable it. To uninstall, remove only the `EDUI-Plus.dll`
 
 ## How the single DLL works
 
-EDUI-Plus 0.3.13 carries binary deltas for the cockpit Navigation and station market panels. It uses the player's original resources in memory to build the modified panels. It checks each original resource, reconstructed content and available space before applying changes. The DLL contains no complete game movie and leaves game files on disk unchanged.
+EDUI-Plus carries binary deltas for the cockpit Navigation and station market panels. It uses the player's original resources in memory to build the modified panels. It checks each original resource, reconstructed content and available space before applying changes. The DLL contains no complete game movie and leaves game files on disk unchanged.
 
 This is an unofficial mod, unaffiliated with Frontier Developments. Review the [Elite Dangerous EULA](https://store.steampowered.com/eula/359320_eula_0) before use or distribution. Packaging a delta does not establish permission to redistribute game content.
 
@@ -210,7 +217,7 @@ py -3.13 -B tests/test_loader.py $loaderDll --disabled
 py -3.13 -B tests/test_loader.py $loaderDll --without-loader
 ```
 
-Regenerate both deltas before compiling after a panel change. Each builder verifies its original hash, imports the modified classes, preserves the trailer, reads the result back and writes a local reference CFX plus its delta header. Only the deltas go into the DLL. CMake checks the SHA-256 of libdeflate v1.24 from its upstream archive or a cached `build/libdeflate-v1.24.tar.gz`.
+Regenerate both deltas before compiling after a panel change. Each builder verifies its original hash, imports the modified classes, preserves the trailer, reads the result back and writes a local reference CFX plus its delta header. Only the deltas go into the DLL. CMake verifies the SHA-256 of the upstream archives for libdeflate and yyjson. Offline builds can cache them at `build/libdeflate-v1.24.tar.gz` and `build/yyjson-0.12.0.tar.gz`.
 
 The resource test checks the reviewed executable, keyboard routing and a byte-for-byte comparison between the reconstructed and reference panels after decompression. The release test checks the staged file and notices. WARP runs in separate processes and tests loading, disabling and the missing-loader fallback. These checks leave game timing, input focus and layout for [in-game testing](#try-navigation-search-in-the-cockpit).
 
@@ -218,4 +225,4 @@ For a pre-release, attach only **`build/release/EDUI-Plus.dll`**. Include its SH
 
 ### Third-party notices
 
-The DLL includes [MinHook](third_party/minhook/LICENSE.txt) at commit `c3fcafdc10146beb5919319d0683e44e3c30d537` and [libdeflate v1.24](https://github.com/ebiggers/libdeflate/blob/v1.24/COPYING). Their license texts are embedded as Windows RCDATA resources 101 and 102 respectively.
+The DLL includes [MinHook](third_party/minhook/LICENSE.txt) at commit `c3fcafdc10146beb5919319d0683e44e3c30d537`, [libdeflate v1.24](https://github.com/ebiggers/libdeflate/blob/v1.24/COPYING) and [yyjson 0.12.0](https://github.com/ibireme/yyjson/blob/0.12.0/LICENSE). Their license texts are embedded as Windows RCDATA resources 101, 102 and 103 respectively.

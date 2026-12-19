@@ -1,4 +1,5 @@
 #include "search_keyboard.h"
+#include "features/market_search/market_aliases.h"
 
 #include <MinHook.h>
 #include <Xinput.h>
@@ -257,7 +258,11 @@ bool search_request(void *owner, GfxCall const *call) noexcept {
   }
 
   double result = 0;
-  if (open) {
+  constexpr char market_match[] = "EDUI-Plus.Search.MarketMatch.";
+  if (std::strcmp(name, "EDUI-Plus.Search.PanelVersion") == 0) {
+    // A shared panel can check compatibility without taking keyboard focus.
+    result = 1;
+  } else if (open) {
     result = begin_session(owner, foreground_window()) ? 1 : 0;
   } else if (std::strcmp(name, "EDUI-Plus.Search.Read") == 0) {
     result = read_key(owner);
@@ -275,6 +280,16 @@ bool search_request(void *owner, GfxCall const *call) noexcept {
     if (editing_owner == owner) clear_session();
   } else if (std::strcmp(name, "EDUI-Plus.Search.ControllerUp") == 0) {
     result = controller_up() ? 1 : 0;
+  } else if (std::strcmp(name, "EDUI-Plus.Search.MarketRefresh") == 0) {
+    auto count = market_search::refresh();
+    if (log_line) log_line(count ? L"market: loaded local commodity aliases" :
+                                  L"market: no local aliases, using display names and tokens");
+    result = static_cast<double>(count);
+  } else if (std::strncmp(name, market_match, sizeof(market_match) - 1) == 0) {
+    auto const *request = name + sizeof(market_match) - 1;
+    result = market_search::matches({request, strnlen_s(request, 594)}) ? 1 : 0;
+    static std::atomic_flag matched{};
+    if (result && log_line && !matched.test_and_set()) log_line(L"market: English commodity alias matched");
   } else {
     return false;
   }

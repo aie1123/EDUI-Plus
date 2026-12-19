@@ -111,6 +111,17 @@ void test_dispatch_delivery() {
     return result.number;
   };
   CHECK(request("EDUI-Plus.Search.Open") == 0);
+  CHECK(request("EDUI-Plus.Search.PanelVersion") == 1);
+  CHECK(!kb::editing_owner && !kb::message_hook);
+  CHECK(request("EDUI-Plus.Search.MarketMatch.$gold_name;|GOLD") == 1);
+  CHECK(request("EDUI-Plus.Search.MarketMatch.$gold_name;|NAME") == 0);
+  CHECK(request("EDUI-Plus.Search.MarketMatch.$powergenerators_name;|Power Gen") == 1);
+  CHECK(request("EDUI-Plus.Search.MarketMatch.$opal_name;|VOID OPAL") == 1);
+  CHECK(request("EDUI-Plus.Search.MarketMatch.$gold_name;|---") == 0);
+  CHECK(request("EDUI-Plus.Search.MarketMatch.$gold_name;") == 0);
+  CHECK(request("EDUI-Plus.Search.MarketMatch.|GOLD") == 0);
+  CHECK(request("EDUI-Plus.Search.MarketMatch.$hydrogenfuel_name;|HYDROGEN") == 1);
+  CHECK(!kb::editing_owner);
   fixture_window = CreateWindowExW(0, L"STATIC", L"EDUI-Plus fixture", WS_POPUP, 0, 0, 10, 10,
                                   nullptr, nullptr, kb::module, nullptr);
   CHECK(fixture_window);
@@ -227,12 +238,66 @@ void test_keyboard_messages() {
 
 }
 
+void test_build_profiles() {
+  using namespace edui_plus::compatibility;
+  // A matching size alone must never authorize an unfamiliar executable.
+  for (auto const &profile : supported_game_builds) {
+    CHECK(profile.executable_sha256.size() == 64);
+    CHECK(find_game_build(profile.executable_size, profile.executable_sha256) == &profile);
+    CHECK(!find_game_build(profile.executable_size + 1, profile.executable_sha256));
+    auto other = std::string(profile.executable_sha256);
+    other[0] = other[0] == '0' ? '1' : '0';
+    CHECK(!find_game_build(profile.executable_size, other));
+  }
+  std::cout << "PASS exact executable profiles: " << supported_game_builds.size() << std::endl;
+}
+
+void test_market_aliases() {
+  namespace market = edui_plus::market_search;
+  const auto fixture_path = fs::temp_directory_path() /
+      (L"EDUI-Plus-Market-" + std::to_wstring(GetCurrentProcessId()) + L".json");
+  CHECK(!fs::exists(fixture_path));
+  std::ofstream(fixture_path, std::ios::binary) << "\xef\xbb\xbf" << R"({"Items":[
+    {"Name":"$gold_name;","Name_Localised":"\u9ec4\u91d1"},
+    {"Name":"$powergenerators_name;","Name_Localised":"\u53d1\u7535\u673a\u7ec4"},
+    {"Name":"$silver_name;","Name_Localised":"ambiguous"},
+    {"Name":"$gold_name;","Name_Localised":"ambiguous"},
+    {"Name":"$silver_name;"}, null, {"Name":"$bad;","Name_Localised":"bad"}]})";
+  CHECK(market::refresh(fixture_path.c_str()) == 2);
+  CHECK(!market::matches("ambiguous|SILVER") && !market::matches("ambiguous|GOLD"));
+  CHECK(market::matches("\xe9\xbb\x84\xe9\x87\x91|goLd"));
+  CHECK(!market::matches("\xe9\xbb\x84\xe9\x87\x91|SILVER"));
+  CHECK(market::matches("\xe5\x8f\x91\xe7\x94\xb5\xe6\x9c\xba\xe7\xbb\x84|power-gen"));
+  std::ofstream(fixture_path, std::ios::binary) << R"({"Items":[{"Name":"$silver_name;","Name_Localised":"Ag"}]})";
+  CHECK(market::refresh(fixture_path.c_str()) == 1);
+  CHECK(!market::matches("\xe9\xbb\x84\xe9\x87\x91|GOLD") && market::matches("Ag|SILVER"));
+  std::ofstream(fixture_path, std::ios::binary) << R"({"Items":[)";
+  CHECK(!market::refresh(fixture_path.c_str()));
+  CHECK(!market::matches("Ag|SILVER"));
+  CHECK(fs::remove(fixture_path));
+  CHECK(!market::refresh(fixture_path.c_str()));
+  CHECK(market::matches("$gold_name;|GOLD"));
+  CHECK(market::matches("$skimercomponents_name;|Skimmer Components"));
+  CHECK(market::matches("$unocuppiedescapepod_name;|Unoccupied Escape Pod"));
+  std::cout << "PASS localized market aliases, stale, partial and missing snapshot\n";
+}
+
 int wmain(int argc, wchar_t **argv) try {
+  test_market_aliases();
+  if (argc == 2 && std::wstring_view(argv[1]) == L"--local-market") {
+    const auto rows = edui_plus::market_search::refresh();
+    std::cout << rows << " local market aliases\n";
+    CHECK(rows > 0);
+    CHECK(edui_plus::market_search::matches("\xe9\xbb\x84\xe9\x87\x91|GOLD"));
+    CHECK(edui_plus::market_search::matches("\xe5\x8f\x91\xe7\x94\xb5\xe6\x9c\xba\xe7\xbb\x84|POWER GEN"));
+    return 0;
+  }
 #ifdef EDUI_PLUS_MARKET_RESOURCE
   CHECK(argc == 6);
 #else
   CHECK(argc == 4);
 #endif
+  test_build_profiles();
   auto const *build = identify_game_build(argv[1]);
   CHECK(build);
   CHECK(!identify_game_build(argv[0]));
@@ -272,6 +337,7 @@ int wmain(int argc, wchar_t **argv) try {
   CHECK(!reconstruct_panel(std::span(stock).first(20)));
   CHECK(cfx_bytes.empty());
   auto buffer = stock;
+  CHECK(replace_movie(nullptr) == result::not_ready);
   Movie movie{buffer.data(), static_cast<DWORD>(stock_size)};
   fixture.data_ptr = reinterpret_cast<uintptr_t>(&movie);
   alignas(8) unsigned char str[64]{};
@@ -290,13 +356,17 @@ int wmain(int argc, wchar_t **argv) try {
   CHECK(call(nullptr, &name, 42) == &fixture && buffer == stock);
   str[20] = 'C';
   fixture.data_ptr |= 1;
+  CHECK(replace_movie(&fixture) == result::bad_header);
   CHECK(call(nullptr, &name, 42) == &fixture && buffer == stock);
   fixture.data_ptr &= ~1ULL;
   --movie.count;
-  CHECK(replace_movie(&fixture) == result::skipped && buffer == stock);
+  CHECK(replace_movie(&fixture) == result::no_matching_length && buffer == stock);
   ++movie.count;
+  movie.bytes = nullptr;
+  CHECK(replace_movie(&fixture) == result::unwritable);
+  movie.bytes = buffer.data();
   buffer[400] ^= 1;
-  CHECK(replace_movie(&fixture) == result::skipped && buffer[400] != stock[400]);
+  CHECK(replace_movie(&fixture) == result::content_mismatch && buffer[400] != stock[400]);
   CHECK(cfx_bytes.empty());
   buffer[400] ^= 1;
   CHECK(call(nullptr, &name, 42) == &fixture);

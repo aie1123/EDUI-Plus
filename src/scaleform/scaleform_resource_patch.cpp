@@ -50,7 +50,8 @@ std::vector<std::uint8_t> cfx_bytes;
 find_resource_fn original_find{};
 runtime::log_callback log_line{};
 SRWLOCK resource_lock = SRWLOCK_INIT;
-std::atomic_flag logged_skip{}, logged_success{}, logged_lookup{}, logged_gfx{};
+std::atomic_flag logged_success{}, logged_lookup{}, logged_gfx{};
+std::atomic_uint logged_skips{};
 
 bool digest_matches(void const *bytes, ULONG count, char const *expected) noexcept {
   std::array<UCHAR, 32> digest{};
@@ -97,7 +98,8 @@ constexpr PanelRecipe market_recipe{
     market_delta::original_length, market_delta::target_length, market_delta::target_sha256,
     market_delta::segments, market_delta::literals};
 Bytes market_bytes;
-std::atomic_flag logged_market_lookup{}, logged_market_success{}, logged_market_skip{};
+std::atomic_flag logged_market_lookup{}, logged_market_success{};
+std::atomic_uint logged_market_skips{};
 #endif
 
 bool unpack(std::span<const std::uint8_t> movie, Bytes &raw) {
@@ -226,35 +228,57 @@ bool writable(void const *address, size_t size) noexcept {
   return offset <= info.RegionSize && size <= info.RegionSize - offset;
 }
 
-enum class result { skipped, current, changed };
+enum class result { not_ready, bad_header, no_matching_length, unwritable,
+                    content_mismatch, reconstruction_failed, current, changed };
+
+void log_skip(result status, std::atomic_uint &reported, wchar_t const *panel) noexcept {
+  constexpr wchar_t const *reasons[] = {
+    L"entry not ready", L"invalid or unwritable header", L"no matching buffer length",
+    L"buffer not writable", L"buffer content mismatch", L"local panel reconstruction failed"
+  };
+  const auto index = static_cast<unsigned>(status);
+  if (!log_line || index >= std::size(reasons)) return;
+  const unsigned bit = 1u << index;
+  if (reported.fetch_or(bit) & bit) return;
+  wchar_t line[200]{};
+  swprintf_s(line, L"resource: %ls skipped (%ls), will retry on lookup", panel, reasons[index]);
+  log_line(line);
+}
 
 result replace_movie(resource_entry *entry, PanelRecipe const &recipe = cockpit_recipe,
                      Bytes &cache = cfx_bytes) noexcept {
-  if (!entry || cache.size() > recipe.stock_size) return result::skipped;
+  if (!entry || !entry->data_ptr) return result::not_ready;
+  if (cache.size() > recipe.stock_size) return result::reconstruction_failed;
   const auto raw = entry->data_ptr;
-  if (!raw || (raw & 7)) return result::skipped;
+  if (raw & 7) return result::bad_header;
   auto *header = reinterpret_cast<unsigned char *>(raw);
+  auto reason = result::no_matching_length;
   // The pointer and byte count form a pair. Check the count before touching the buffer.
   for (size_t offset = 0; offset <= 48; offset += 8) {
-    if (!writable(header, offset + 12)) break;
+    if (!writable(header, offset + 12)) return offset ? reason : result::bad_header;
     DWORD size{};
     memcpy(&size, header + offset + 8, sizeof(size));
     if (size != recipe.stock_size && (cache.empty() || size != cache.size())) continue;
     void *data{};
     memcpy(&data, header + offset, sizeof(data));
-    if (!writable(data, size)) continue;
+    if (!writable(data, size)) {
+      if (reason == result::no_matching_length) reason = result::unwritable;
+      continue;
+    }
     if (size == cache.size() && !memcmp(data, cache.data(), size)) return result::current;
-    if (size != recipe.stock_size || !digest_matches(data, size, recipe.stock_sha)) continue;
+    if (size != recipe.stock_size || !digest_matches(data, size, recipe.stock_sha)) {
+      reason = result::content_mismatch;
+      continue;
+    }
     if (cache.empty() && !reconstruct_panel({static_cast<const std::uint8_t *>(data), size}, recipe, cache)) {
-      if (log_line) log_line(L"resource: local panel reconstruction failed, original panel retained");
-      return result::skipped;
+      return result::reconstruction_failed;
     }
     size = static_cast<DWORD>(cache.size());
     memcpy(data, cache.data(), size);
     memcpy(header + offset + 8, &size, sizeof(size));
     return result::changed;
   }
-  return result::skipped;
+  return reason;
 }
 
 resource_entry *__fastcall hook_find_resource(void *domain, cobra_string **name_ptr, std::uint32_t hash) {
@@ -274,8 +298,7 @@ resource_entry *__fastcall hook_find_resource(void *domain, cobra_string **name_
     ReleaseSRWLockExclusive(&resource_lock);
     if (status == result::changed && !logged_market_success.test_and_set())
       log_line(L"resource: replaced TradeCargoMenu2:gfx with native commodity SEARCH panel CFX");
-    if (status == result::skipped && !logged_market_skip.test_and_set())
-      log_line(L"resource: market panel not ready or stock buffer mismatch, skipped, will retry on lookup");
+    log_skip(status, logged_market_skips, L"TradeCargoMenu2:gfx");
     return entry;
   }
 #endif
@@ -287,8 +310,7 @@ resource_entry *__fastcall hook_find_resource(void *domain, cobra_string **name_
   ReleaseSRWLockExclusive(&resource_lock);
   if (status == result::changed && !logged_success.test_and_set())
     log_line(L"resource: replaced CockpitExternalPanel:gfx with native SEARCH panel CFX");
-  if (status == result::skipped && !logged_skip.test_and_set())
-    log_line(L"resource: panel not ready or stock buffer mismatch, skipped, will retry on lookup");
+  log_skip(status, logged_skips, L"CockpitExternalPanel:gfx");
   return entry;
 }
 

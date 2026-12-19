@@ -23,7 +23,8 @@ version = re.search(r'project\("EDUI-Plus" VERSION ([0-9.]+)', (root / "CMakeLis
 for field in (name, version, "EDUI-Plus requires edloader"):
     if field.encode("utf-16le") not in dll:
         raise SystemExit(f"Missing DLL metadata or runtime message: {field}")
-for notice in (root / "third_party/minhook/LICENSE.txt", build / "windows-release/_deps/libdeflate-src/COPYING"):
+for notice in (root / "third_party/minhook/LICENSE.txt", build / "windows-release/_deps/libdeflate-src/COPYING",
+               build / "windows-release/_deps/yyjson-src/LICENSE"):
     text = notice.read_bytes()
     if not text or text not in dll:
         raise SystemExit(f"Missing embedded notice: {notice.name}")

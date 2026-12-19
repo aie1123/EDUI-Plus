@@ -7,6 +7,7 @@
 | [compatibility](compatibility/) | Exact executable profiles and the per-build resource and communication function locations |
 | [scaleform](scaleform/) | Game version checks, Scaleform resource lookup, and in-memory panel reconstruction |
 | [features/navigation_search](features/navigation_search/) | Navigation search, keyboard input, controller support, and focus management |
+| [features/market_search](features/market_search/) | BUY and SELL list filtering, search controls, and English aliases for localized commodities |
 
 ## Where to change Navigation search
 

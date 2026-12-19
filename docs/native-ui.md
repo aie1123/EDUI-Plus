@@ -1,6 +1,6 @@
 # EDUI-Plus 怎样给原生导航面板添加控件
 
-以 Odyssey 4.5.0.0（r337337/r0）和 4.5.0.1（r337574/r0）的 1 号面板为例。**注册发生在游戏创建 `LocationPanelNew` 时。** EDUI-Plus 在该面板的 ActionScript 3（AS3）构造流程中创建独立的 `Button`，加入现有 `VBox` 并绑定选择事件。游戏的 Scaleform GFx 负责绘制、黄色焦点和布局。edloader 负责加载 DLL，DLL 负责在游戏读取面板时提供修改后的资源。
+**注册发生在游戏创建 `LocationPanelNew` 时。** EDUI-Plus 在该面板的 ActionScript 3（AS3）构造流程中创建独立的 `Button`，加入现有 `VBox` 并绑定选择事件。游戏的 Scaleform GFx 负责绘制、黄色焦点和布局。edloader 负责加载 DLL，DLL 负责在游戏读取面板时提供修改后的资源。
 
 ## Reviewed game builds
 
@@ -10,8 +10,9 @@ The executable profiles live in [game_builds.h](../src/compatibility/game_builds
 | --- | --- | --- | --- | --- |
 | 4.5.0.0 (r337337/r0) | `acfbf3b2e497bb93390756dbb8c8e763982a22b14e790574a0f249bb1cbb18fd` | `0x6F71E0` | `0x45BF460` | Previously tested in game |
 | 4.5.0.1 (r337574/r0) | `ab682e9ac14c595729e260b7ee952b396672b0865a4a841f6782c51ed26d229e` | `0x6F7280` | `0x45BF740` | Executable, interface, and live SEARCH panel checks passed |
+| 4.5.0.2 (r337764/r0) | `b1e9c86ca6c3d7ea693cc86972562cedd6251702b19d1e1565b37108378ae8ae` | `0x6F7240` | `0x45BFB00` | Navigation and localized BUY search confirmed in game. SELL control visible |
 
-Both profiles currently require the reviewed 630,274-byte cockpit CFX digest `aa06a5415d343fad25e876f7b341f20b5f5c90d357fb41ae4006b899d9196c3e`. A new executable profile does not imply that its panel resource stayed identical. If the in-memory panel does not match, the hook keeps the game's original panel and logs the skip.
+All profiles check the cockpit and market resources independently. The cockpit CFX must be 630,274 bytes with SHA-256 `aa06a5415d343fad25e876f7b341f20b5f5c90d357fb41ae4006b899d9196c3e`. The market CFX must be 369,877 bytes with SHA-256 `c372fbb12cf9cc63e9721af65366cceced1adfd9d91cdab1bd2abced05e4c088`. A new executable profile does not imply that its panel resources stayed identical. If a resource differs, the plugin leaves it unchanged and logs the skip.
 
 <a id="native-controls"></a>
 
@@ -75,6 +76,30 @@ this.searchButton.addEventListener(ButtonEvent.SELECT,this.onSearchButtonSelect)
 
 先确认目标 GFx 资源名、控件类、父容器、已有动作和退出时机。运行库分别识别并校验 `CockpitExternalPanel:gfx` 和 Odyssey 4.5.0.1 的 `TradeCargoMenu2:gfx`。市场补丁改动 `components.Content`、`components.MarketItemsContainer` 和原生 `InputFieldSkin`，为 FILTERS 下方注册搜索控件，并按当前 BUY 或 SELL 状态筛选对应的原始数据提供器。点选结果仍由原列表发送商品 ID。黑市复用该面板和同一控件。载具管理市场当前不应用这个搜索过滤。
 
+### 汉化市场的英文检索
+
+[market_list.as.inc](../src/features/market_search/market_list.as.inc) 先检查显示名，再用 `EDUI-Plus.Search.MarketMatch.` 把原始标签和搜索词交给 [market_aliases.cpp](../src/features/market_search/market_aliases.cpp)。例如 `$powergenerators_name;` 可直接匹配 `POWER GEN`。若商品行已经只有“发电机组”，插件用 `Market.json` 中的 `Name_Localised` 查找对应的 `Name`。打开搜索框时由 `MarketRefresh` 一次性更新对照表，键入时只查内存。文件缺失或损坏时丢弃上次的映射，同名歧义行不使用该映射。商品列表、分类、交易 ID 和动作都沿用游戏原始数据。日志不写入输入内容或商品清单。
+
+实测时先找当前交易方向下可见的商品，确认原生筛选不会隐藏它。日志中 `market: loaded local commodity aliases` 表示已读到名称对，`market: English commodity alias matched` 表示至少一次别名匹配。列表和焦点需在游戏里核对。
+
+### EDIHS 共存验证
+
+Odyssey 4.5.0.2 搭配 EDChs、edworld v1.3.0 和 EDUI-Plus 0.3.15 实测，EDIHS 的 `inject_panel_buttons=false` 配合 `standalone_host_enabled=true`、`toggle_hotkey_vk=120` 可以同时使用 1 号面板 SEARCH 和 F9 独立窗口。此时 1 号和 4 号面板都没有 EDIHS 按钮。本机配置只有一个面板开关。测试时 EDDN 上报已关，其开关独立于界面配置。
+
+在同一次启动里核对 `edmodlib.log` 中的 `Applied external override`、`Opening standalone EDIHS overlay` 和 `Closing standalone EDIHS overlay`，以及 EDUI-Plus 日志里的 `replaced CockpitExternalPanel:gfx`。若 EDIHS 再次出现 `OpenFile(CockpitExternalPanel) -> SERVED_VIRTUAL`，应先确认共用开关是否被重置。仅凭一次 SEARCH 消失无法认定是汉化引起的。
+
+#### EDIHS 1.0.0 对照结果
+
+开启面板按钮后，EDIHS 的 `virtual_gfx` 从 2 变成 4。它通过 `OpenFile` 提供了 `CockpitExternalPanel`（632,398 字节）和 `CockpitInternalPanel2`（583,583 字节）。同一次启动中，导航切页和筛选事件均可见，但 EDUI-Plus 没有收到 1 号面板的资源查找请求。截图确认 1 号面板的 EDIHS 位于星系地图下方，4 号面板的 EDIHS 位于首页右下角。两者都打开独立窗口并回正驾驶舱视角。未确认可从外部调用的按钮事件名。放宽资源摘要校验无法解决未收到查找请求的问题。
+
+使用 `py -3.13 -B tools/check_edihs.py <EDUI-Plus.log> <edmodlib.log>` 核对同次启动的两份日志。EDModHost 日志没有逐行时间戳，需先确认文件未混用。输出仅说明观察到的加载路径，无法证明按钮可见或可用。
+
+#### 合并试验（未在 EDIHS 实机验证）
+
+仅供持有可编辑面板的维护者使用。运行 `py -3.13 -B tools/compose_edihs.py --scripts <scripts目录> --button <已有的按钮字段名> --output <新目录>`，复核生成的两个类并使用自己的打包流程编译。脚本要求原生 VBox 和独立 SELECT 回调符合已审阅结构，遇到冲突会停止。无需提供 EDIHS 源码或分发面板。没有匹配的 DLL 时，设计上隐藏 SEARCH 并保留原输入处理器。`GetGenericParam("EDUI-Plus.Search.PanelVersion")` 值为 1 时启用共享面板搜索。只装预览 DLL 无法改动 EDIHS 当前提供的面板。
+
+`py -3.13 -B tests/test_edihs_panel.py` 在本地原始导航面板中加入独立的测试按钮并重新编译、回读，验证控件顺序、焦点释放、原回调及缺失接口时的行为。测试按钮使用本地事件，不包含 EDIHS 的实现。仍需用实际合并版验证 1 号面板、4 号面板、F9、启用行星地图和清除筛选时的布局，以及卸载 EDUI-Plus 后的行为。
+
 ## 资源如何进入游戏
 
 1. [build_panel_resource.py](../tools/build_panel_resource.py) 和 `build_market_resource.py` 分别校验本机原始面板摘要。市场资源只接受经审阅的 Odyssey 4.5.0.1 CFX。两个补丁都对 AS3 源码锚点要求恰好命中一次。
@@ -133,7 +158,9 @@ Get-Content -LiteralPath "$loader\logs\EDUI-Plus.log" -Tail 60
 | `requires edloader, forwarding only` | 确认通过 edloader 加载。如果清单里已写插件名，核对当前进程实际使用的加载器根目录 |
 | `game executable is not a reviewed Odyssey build` 或资源查找签名校验失败 | 核对游戏构建档案，重新检查原件与函数匹配。更新适配时一起复核 [game_builds.h](../src/compatibility/game_builds.h)、Python 的 `STOCK`、资源函数特征码和测试样本 |
 | `resource lookup hook is active` 或 `observed GFx lookup` | 进入驾驶舱查看是否出现 `CockpitExternalPanel:gfx requested`。前两条只能证明查找入口可用 |
-| `panel not ready or stock buffer mismatch` 或 `local panel reconstruction failed` | 查看后续查询能否成功。持续失败时核对游戏版本、原始资源摘要与其他改动同一面板的插件 |
+| `entry not ready`、`invalid or unwritable header` 或 `buffer not writable` | 检查同次启动后续查询是否成功。插件不会修改资源的内存权限 |
+| `no matching buffer length` 或 `buffer content mismatch` | 核对同名面板的其他模组和原始资源的长度、摘要。0.3.14 的笼统日志 `panel not ready or stock buffer mismatch` 无法单独确认原因 |
+| `local panel reconstruction failed` | 重新运行资源重建测试，确认差分、回读结果与压缩容量 |
 | `replaced CockpitExternalPanel:gfx` 但界面异常 | 已确认字节替换。回读面板检查子控件顺序、可见性、事件及皮肤入口，再用游戏截图和按键复现验证 |
 | SEARCH 有焦点，打字为空 | 查本次启动的 `open request reached`、`keyboard capture active`、`editor is polling`、`first foreground keyboard character received` 和 `first character returned`。`editor confirmed nonempty native text after filtering` 表示筛选已执行，皮肤文本与非空查询一致。日志只记录阶段和状态。 |
 | 有光标仍触发动作 | 分开记录焦点移动、面板切页和游戏全局动作。核对编辑通知是否成对、哪个按钮事件仍被分发，以及失焦后是否释放监听。离线测试无法证明全局输入路由 |

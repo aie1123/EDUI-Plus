@@ -6,6 +6,7 @@
             return;
          }
          this._searching = true;
+         UIApplication.communicationManager.GetGenericParam("EDUI-Plus.Search.MarketRefresh");
          this.searchButtonLabel.text = "CLEAR SEARCH";
          this.searchRow.includeInLayoutAndVisible = true;
          this._searchPage = 0;

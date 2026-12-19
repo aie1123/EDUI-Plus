@@ -50,7 +50,8 @@
             }
             var label:String = String(item.label || "");
             var display:String = UIApplication.communicationManager.Translate(label);
-            if((display || label).toUpperCase().indexOf(this._searchQuery) >= 0)
+            if((display || label).charAt(0) != "$" && (display || label).toUpperCase().indexOf(this._searchQuery) >= 0 ||
+               UIApplication.communicationManager.GetGenericParam("EDUI-Plus.Search.MarketMatch." + label + "|" + this._searchQuery) == 1)
             {
                if(heading != null)
                {
