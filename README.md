@@ -30,10 +30,10 @@ These are development directions. Their implementation details and release timin
 
 ## Install the test build
 
-**Target** · Windows x64, flat-screen mode. EDUI-Plus 0.3.15 recognizes Odyssey **4.5.0.0 (r337337/r0)**, **4.5.0.1 (r337574/r0)** and **4.5.0.2 (r337764/r0)**. Each executable and panel resource is checked separately. Navigation, Commodities Market BUY/SELL and Black Market search were verified in game on 4.5.0.1. On 4.5.0.2 with **edloader v1.4.0** and Chinese localization, testers confirmed Navigation search and English queries in the BUY list. The SELL control appeared, but localized SELL and Black Market results still need testing. VR is untested.
+**Target** · Windows x64, flat-screen mode. Keep Odyssey up to date through your launcher. We tested EDUI-Plus 0.3.16 on **Odyssey 4.5.0.2 (r337764/r0)**. The plugin automatically checks compatibility after Odyssey 4.5 updates. VR is untested.
 
 1. Close the game. Install [edloader from its releases](https://github.com/arturbac/edloader/releases) using the [edloader installation guide](https://github.com/arturbac/edloader/blob/main/doc/users.md#install). If edloader works already, keep your setup. Avoid overwriting another mod's `d3d11.dll`.
-2. Open this repository's **Releases** page, select the pre-release for your game build, expand **Assets** and download **`EDUI-Plus.dll`**. GitHub's **Source code** archives are for developers. If no DLL is listed, that build is unavailable for testing.
+2. Open [Releases](https://github.com/aie1123/EDUI-Plus/releases) and download **`EDUI-Plus.dll`** from **Assets** on the newest release that includes it. GitHub's **Source code** archives are for developers.
 3. In File Explorer, open `%USERPROFILE%\edloader` or your custom edloader directory. Back up `edloader.txt` and any previous plugin files outside `plugins`. Copy **only** `EDUI-Plus.dll` into `plugins`. No CFX, INI, developer tools or separate codec are needed. Keep the DLL's original name.
 4. Open or create `edloader.txt` in that edloader directory. Add `EDUI-Plus.dll` on its own line **once**. Keep all other entries in their existing order. Save the file and restart the game.
 
@@ -52,6 +52,22 @@ EDUI-Plus.dll
 
 **Upgrading from EDUI+** — Replace the existing `EDUI+.dll` entry in place. Move the old DLL and `EDUI+_cockpit.cfx` outside `plugins`. If you customized `config\edui.ini`, migrate its settings to `config\EDUI-Plus.ini` under `[EDUI-Plus]`. Leave `next_dll` empty for normal edloader chaining.
 
+## Language and compatibility
+
+EDUI-Plus labels, input hints and controller actions support English, French, German, Russian, Spanish (Spain), Portuguese (Brazil) and Simplified Chinese. **Use English search terms in every language.** Letters A–Z, digits, spaces and printable ASCII punctuation are supported. Results keep their original game text and IDs.
+
+No INI is required. To choose a language manually, edit `config\EDUI-Plus.ini` under your edloader directory and restart the game.
+
+```ini
+[EDUI-Plus]
+language = auto
+```
+
+- **Language** follows the current EDChs session, launcher language or current Journal header, with English as fallback. To force a language, use `en-GB`, `fr-FR`, `de-DE`, `ru-RU`, `es-ES`, `pt-BR` or `zh-CN`. Chinese characters require appropriate game fonts. [Contribute translations](l10n/README.md).
+- **Compatibility checks run automatically.** After an Odyssey 4.5 update, the plugin can keep working without a new release if the required UI interfaces and panels still pass validation. If the shared interfaces cannot be verified, the original UI stays in place. Navigation and the market are checked separately. The market and Black Market share one resource. Offline tests covered a withheld 4.5.0.2 profile and simulated address changes. Future builds still need testing.
+
+The optional [EDUI-Probe developer tool](src/probe/README.md) can run alongside EDUI-Plus. Regular players only need the EDUI-Plus line in edloader.
+
 ## Try Navigation search in the cockpit
 
 1. While docked, open **panel 1 → NAVIGATION**. Find a visible destination and remember a few letters of its name.
@@ -65,7 +81,7 @@ EDUI-Plus.dll
 
 Open **Commodities Market** or **Black Market** and focus **SEARCH** below **FILTERS**. Enter a commodity name to filter the currently selected **BUY** or **SELL** list. Switching between BUY and SELL applies the same query to that side's list. Select a result to view it with the game's regular market actions. Use the search button again to clear the query. Carrier management lists are not part of the current market search.
 
-**Localized markets** · Try an English fragment such as `POWER GEN` if Power Generators are listed in your language. Search checks displayed names and commodity symbols. When the game supplies only translated text, EDUI-Plus reads the name pairs in your local `Market.json` when you open SEARCH. It keeps these aliases in memory. The game still supplies every visible row. Some English names differ from the commodity symbol, so coverage varies. The keyboard editor accepts printable ASCII.
+**Localized markets** · Try `POWER GEN` for Power Generators or `HYDROGEN` for Hydrogen Fuel. EDUI-Plus uses English commodity symbols and reads name pairs from the local `Market.json` when you open SEARCH. It keeps these aliases in memory. Only current game rows are filtered. Some English names differ from the commodity symbol, so coverage varies.
 
 ## Using EDIHS with EDUI-Plus
 
@@ -83,7 +99,9 @@ If SEARCH is missing, check `logs\edloader.log` for `EDUI-Plus.dll` in the chain
 | `replaced TradeCargoMenu2:gfx` | The game received the patched commodities and Black Market panel in memory. |
 | `editor confirmed nonempty native text after filtering` | The field contained text after filtering. The plugin logs the event without the query. |
 | `English commodity alias matched` | At least one row matched an English commodity symbol or alias. |
-| `game executable is not a reviewed Odyssey build` | The executable differs. Include the build number in your report. |
+| `language: zh-CN (EDChs)` | Automatic detection selected Chinese for the session. |
+| `compatibility: verified Odyssey 4.5 (compatible UI)` | The UI checks accepted an unlisted 4.5 build. Each panel is still checked when opened. |
+| `expected Elite Dangerous Odyssey 4.5 client` | The client could not be identified as Odyssey 4.5. Include the build number in your report. |
 
 Share only the relevant lines. Redact personal paths and commander names. Keep full logs, Journals, dumps and game assets private.
 
@@ -110,6 +128,8 @@ This is an unofficial mod, unaffiliated with Frontier Developments. Review the [
 | --- | --- |
 | [src](src/) | [Plugin architecture](src/README.md), [Navigation search](src/features/navigation_search/) and market search |
 | [tools](tools/) | Build both native panels and check the game's Navigation events |
+| [l10n](l10n/) | Gettext catalogs and translation checks |
+| [src/probe](src/probe/) | Optional developer DLL, standalone build and joint testing |
 | [tests](tests/) | Navigation and market search, resource, loader and offline replay checks |
 | [offline/preview](offline/preview/) | Journal reader and its HTML template |
 | [offline/replay](offline/replay/) | Inspect saved Navigation frames |
@@ -203,21 +223,24 @@ $gameDir = 'D:\SteamLibrary\steamapps\common\Elite Dangerous\Products\elite-dang
 $marketStock = 'build\references\TradeCargoMenu2_stock.cfx'
 $loaderDll = Join-Path $gameDir 'd3d11.dll'
 py -3.13 -m pip install --target build/ui-check-deps zopfli==0.4.3
-py -3.13 -B tools/build_panel_resource.py
-py -3.13 -B tools/build_market_resource.py --stock $marketStock
-node tests/test_search.mjs
-node tests/test_market.mjs
+py -3.13 -B tests/test_localization.py
+py -3.13 -B tools/build_localized_panels.py --market-stock $marketStock
+py -3.13 -B tests/test_panel_locales.py
 cmake --preset windows-release
-cmake --build --preset windows-release --target EDUI-Plus test_resource
+cmake --build --preset windows-release --target EDUI-Plus test_resource test_localized_panels
+& '.\build\windows-release\Release\test_localized_panels.exe' build\stock.cfx $marketStock build\native-package
+& '.\build\windows-release\Release\test_resource.exe' --check-compatibility "$gameDir\EliteDangerous64.exe"
 & '.\build\windows-release\Release\test_resource.exe' "$gameDir\EliteDangerous64.exe" build\stock.cfx 'build\native-package\EDUI-Plus_cockpit.cfx' $marketStock 'build\native-package\EDUI-Plus_market.cfx'
 cmake --install build/windows-release --config Release --prefix build/release
 py -3.13 -B tests/test_release.py --market-stock $marketStock
 py -3.13 -B tests/test_loader.py $loaderDll
 py -3.13 -B tests/test_loader.py $loaderDll --disabled
+py -3.13 -B tests/test_loader.py $loaderDll --compatible
+py -3.13 -B tests/test_loader.py $loaderDll --old-ini
 py -3.13 -B tests/test_loader.py $loaderDll --without-loader
 ```
 
-Regenerate both deltas before compiling after a panel change. Each builder verifies its original hash, imports the modified classes, preserves the trailer, reads the result back and writes a local reference CFX plus its delta header. Only the deltas go into the DLL. CMake verifies the SHA-256 of the upstream archives for libdeflate and yyjson. Offline builds can cache them at `build/libdeflate-v1.24.tar.gz` and `build/yyjson-0.12.0.tar.gz`.
+Regenerate all 14 deltas after editing panels or translations. The builder verifies each original hash, imports the modified classes, preserves the trailer and verifies each translated label on readback. Only deltas go into the DLL. The optional `--check-compatibility` diagnostic deliberately hides every profile to exercise the 4.5.0.2 interface checks. Historical profiles provide regression fixtures and a fast path for exact matches. CMake verifies SHA-256 for libdeflate and yyjson. Offline builds can cache their archives at `build/libdeflate-v1.24.tar.gz` and `build/yyjson-0.12.0.tar.gz`.
 
 The resource test checks the reviewed executable, keyboard routing and a byte-for-byte comparison between the reconstructed and reference panels after decompression. The release test checks the staged file and notices. WARP runs in separate processes and tests loading, disabling and the missing-loader fallback. These checks leave game timing, input focus and layout for [in-game testing](#try-navigation-search-in-the-cockpit).
 

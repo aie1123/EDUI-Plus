@@ -1,5 +1,8 @@
 #include "search_keyboard.h"
+#include "probe/bridge.h"
+#ifndef EDUI_PROBE_ONLY
 #include "features/market_search/market_aliases.h"
+#endif
 
 #include <MinHook.h>
 #include <Xinput.h>
@@ -48,13 +51,13 @@ static_assert(offsetof(GfxCall, arguments) == 0x20 && offsetof(GfxCall, argument
 static_assert(offsetof(GfxCall, method) == 0x30);
 
 using communication_dispatch_fn = void(__fastcall *)(void *, GfxCall const *);
+communication_dispatch_fn original_communication_dispatch{};
+void *installed_dispatcher{};
+#ifndef EDUI_PROBE_ONLY
 using xinput_state_fn = DWORD(WINAPI *)(DWORD, XINPUT_STATE *);
-
 constexpr unsigned key_command = 256;
 constexpr ULONGLONG lease_ms = 2000;
 constexpr std::size_t queue_capacity = 128;
-
-communication_dispatch_fn original_communication_dispatch{};
 xinput_state_fn xinput_state{};
 HMODULE module{};
 runtime::log_callback log_line{};
@@ -235,6 +238,7 @@ bool set_number(GfxValue &value, double number) noexcept {
   return true;
 }
 
+#endif
 char const *first_string_argument(GfxCall const *call) noexcept {
   if (!call || !call->argument_count || !call->arguments) return nullptr;
   auto const &arg = *call->arguments;
@@ -242,6 +246,7 @@ char const *first_string_argument(GfxCall const *call) noexcept {
   return (arg.type & 0x40) ? (arg.managed_string ? *arg.managed_string : nullptr) : arg.string;
 }
 
+#ifndef EDUI_PROBE_ONLY
 bool search_request(void *owner, GfxCall const *call) noexcept {
   if (!call || call->method != get_parameter_method || call->argument_count != 1) return false;
   if (log_line && !logged_parameter_call.test_and_set())
@@ -287,17 +292,25 @@ bool search_request(void *owner, GfxCall const *call) noexcept {
     result = static_cast<double>(count);
   } else if (std::strncmp(name, market_match, sizeof(market_match) - 1) == 0) {
     auto const *request = name + sizeof(market_match) - 1;
-    result = market_search::matches({request, strnlen_s(request, 594)}) ? 1 : 0;
+    const auto match = market_search::lookup({request, strnlen_s(request, 594)});
+    result = static_cast<int>(match);
     static std::atomic_flag matched{};
-    if (result && log_line && !matched.test_and_set()) log_line(L"market: English commodity alias matched");
+    if (match == market_search::Match::alias && log_line && !matched.test_and_set())
+      log_line(L"market: English commodity alias matched");
   } else {
     return false;
   }
   return set_number(*call->result, result);
 }
+#endif
 
 void __fastcall communication_dispatch(void *owner, GfxCall const *call) noexcept {
-  if (!search_request(owner, call)) original_communication_dispatch(owner, call);
+  // Only the reviewed SendEventToGame method carries names of UI actions.
+  if (probe::active() && call && call->method == 4) probe::event(first_string_argument(call));
+#ifndef EDUI_PROBE_ONLY
+  if (search_request(owner, call)) return;
+#endif
+  original_communication_dispatch(owner, call);
 }
 
 } // namespace
@@ -306,17 +319,38 @@ bool initialize(HMODULE image, HMODULE plugin, std::uintptr_t dispatch_rva, unsi
                 runtime::log_callback log) noexcept {
   auto *dispatcher = reinterpret_cast<unsigned char *>(image) + dispatch_rva;
   if (std::memcmp(dispatcher, communication_dispatch_entry, sizeof(communication_dispatch_entry))) return false;
+#ifdef EDUI_PROBE_ONLY
+  (void)plugin;
+  (void)generic_param_method;
+  (void)log;
+#else
   module = plugin;
   get_parameter_method = generic_param_method;
   log_line = log;
   if (auto xinput = LoadLibraryExW(L"xinput1_4.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
     xinput_state = reinterpret_cast<xinput_state_fn>(GetProcAddress(xinput, "XInputGetState"));
   }
+#endif
   if (MH_CreateHook(dispatcher, reinterpret_cast<void *>(&communication_dispatch),
                     reinterpret_cast<void **>(&original_communication_dispatch)) != MH_OK) return false;
-  if (MH_EnableHook(dispatcher) == MH_OK) return true;
+  if (MH_EnableHook(dispatcher) == MH_OK) {
+    installed_dispatcher = dispatcher;
+    return true;
+  }
   MH_RemoveHook(dispatcher);
   return false;
+}
+
+void shutdown() noexcept {
+  if (installed_dispatcher && MH_RemoveHook(installed_dispatcher) == MH_OK)
+    installed_dispatcher = nullptr;
+#ifndef EDUI_PROBE_ONLY
+  std::lock_guard guard(input_mutex);
+  clear_session();
+  if (message_hook) UnhookWindowsHookEx(message_hook);
+  message_hook = nullptr;
+  window_thread = 0;
+#endif
 }
 
 } // namespace edui_plus::search_keyboard

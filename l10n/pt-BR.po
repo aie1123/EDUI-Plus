@@ -1,0 +1,53 @@
+# EDUI-Plus native UI labels (pt-BR).
+msgid ""
+msgstr ""
+"Project-Id-Version: EDUI-Plus\n"
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. Navigation and market button. Keep short enough for the cockpit rail.
+msgctxt "search"
+msgid "SEARCH"
+msgstr "BUSCAR"
+
+#. Clear the market search and leave the field.
+msgctxt "clear_search"
+msgid "CLEAR SEARCH"
+msgstr "LIMPAR BUSCA"
+
+#. Navigation input hint. The player enters an English name.
+msgctxt "locations"
+msgid "Search locations"
+msgstr "Buscar locais em inglês"
+
+#. Market input hint. The player enters an English name.
+msgctxt "commodities"
+msgid "Search commodities"
+msgstr "Buscar mercadorias em inglês"
+
+#. Controller. Insert a space.
+msgctxt "space"
+msgid "SPACE"
+msgstr "ESPAÇO"
+
+#. Controller. Delete the last character.
+msgctxt "del"
+msgid "DEL"
+msgstr "APAG."
+
+#. Controller. Cycle to the next page of characters.
+msgctxt "next"
+msgid "NEXT"
+msgstr "PRÓX."
+
+#. Controller. Move focus to the result list.
+msgctxt "results"
+msgid "RESULTS"
+msgstr "LISTA"
+
+#. Controller. Close search and return to the button.
+msgctxt "back"
+msgid "BACK"
+msgstr "VOLTAR"

@@ -11,7 +11,7 @@ body:
     id: version
     attributes:
       label: EDUI-Plus version / 插件版本
-      placeholder: 0.3.15
+      placeholder: 0.3.16
     validations:
       required: true
   - type: input
@@ -27,6 +27,11 @@ body:
       label: edloader version / edloader 版本
     validations:
       required: true
+  - type: input
+    id: language
+    attributes:
+      label: Game language and EDUI-Plus language setting / 游戏语言和插件语言设置
+      placeholder: English, auto / 简体中文，auto
   - type: input
     id: display
     attributes:

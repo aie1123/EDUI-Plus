@@ -4,7 +4,7 @@
 
 ## Reviewed game builds
 
-The executable profiles live in [game_builds.h](../src/compatibility/game_builds.h). A unique resource lookup signature and an exact expected RVA are checked before the hook is enabled.
+The executable profiles live in [game_builds.h](../src/compatibility/game_builds.h). Both plugins check compatibility automatically. An exact profile match still requires a unique resource lookup at the expected location. An unlisted Odyssey 4.5 client must pass [independent interface checks](../src/compatibility/ui_compatibility.h). The read-only `test_resource.exe --check-compatibility` diagnostic withholds known profiles. A pass covers the common interfaces only. The table records historical builds for development and regression testing.
 
 | Odyssey build | Executable SHA-256 | Resource lookup RVA | GetGenericParam dispatcher RVA | Evidence |
 | --- | --- | --- | --- | --- |
@@ -78,7 +78,7 @@ this.searchButton.addEventListener(ButtonEvent.SELECT,this.onSearchButtonSelect)
 
 ### 汉化市场的英文检索
 
-[market_list.as.inc](../src/features/market_search/market_list.as.inc) 先检查显示名，再用 `EDUI-Plus.Search.MarketMatch.` 把原始标签和搜索词交给 [market_aliases.cpp](../src/features/market_search/market_aliases.cpp)。例如 `$powergenerators_name;` 可直接匹配 `POWER GEN`。若商品行已经只有“发电机组”，插件用 `Market.json` 中的 `Name_Localised` 查找对应的 `Name`。打开搜索框时由 `MarketRefresh` 一次性更新对照表，键入时只查内存。文件缺失或损坏时丢弃上次的映射，同名歧义行不使用该映射。商品列表、分类、交易 ID 和动作都沿用游戏原始数据。日志不写入输入内容或商品清单。
+[market_list.as.inc](../src/features/market_search/market_list.as.inc) 通过 `EDUI-Plus.Search.MarketMatch.` 把原始标签和英文搜索词交给 [market_aliases.cpp](../src/features/market_search/market_aliases.cpp)。例如 `$powergenerators_name;` 可直接匹配 `POWER GEN`。若商品行只有“发电机组”，则通过 `Market.json` 的 `Name_Localised` 找到对应的 `Name`。返回值 1 表示英文标识或别名命中，0 表示没有匹配，2 允许对没有标识和映射的可打印 ASCII 标签做字面匹配。打开搜索框时由 `MarketRefresh` 更新对照表，键入时只查内存。文件缺失或损坏时丢弃上次的映射，同名歧义行不使用该映射。商品列表、分类、交易 ID 和动作都沿用游戏原始数据。日志不写入输入内容或商品清单。
 
 实测时先找当前交易方向下可见的商品，确认原生筛选不会隐藏它。日志中 `market: loaded local commodity aliases` 表示已读到名称对，`market: English commodity alias matched` 表示至少一次别名匹配。列表和焦点需在游戏里核对。
 
@@ -100,11 +100,19 @@ Odyssey 4.5.0.2 搭配 EDChs、edworld v1.3.0 和 EDUI-Plus 0.3.15 实测，EDIH
 
 `py -3.13 -B tests/test_edihs_panel.py` 在本地原始导航面板中加入独立的测试按钮并重新编译、回读，验证控件顺序、焦点释放、原回调及缺失接口时的行为。测试按钮使用本地事件，不包含 EDIHS 的实现。仍需用实际合并版验证 1 号面板、4 号面板、F9、启用行星地图和清除筛选时的布局，以及卸载 EDUI-Plus 后的行为。
 
+## 多语言界面与只读观察
+
+在 [l10n](../l10n/) 维护七语文案。[build_localized_panels.py](../tools/build_localized_panels.py) 为每种语言构建导航和市场差分，回读时检查界面文本。手柄的前 13 个键输入字符，索引 13 到 17 分别执行空格、删除、换页、结果和返回。键盘和手柄的搜索文本保持可打印 ASCII。运行 [test_panel_locales.py](../tests/test_panel_locales.py) 检查所有回读脚本。
+
+[locale.cpp](../src/localization/locale.cpp) 在首次处理目标面板时确定本次语言。手动设置优先，自动模式检查本次启动的 EDChs 成功记录、启动参数和 Journal 文件头。手动指定简中仍需要游戏提供中文字形。语言在同一次进程内固定，两个面板复用选择结果。
+
+[EDUI-Probe](../src/probe/README.md) 可独立观察，也可在 edloader 清单用 `+EDUI-Probe.dll` 与玩家版一起使用。联合模式由玩家版发送摘要。开发工具单独构建，玩家包只附 EDUI-Plus.dll。
+
 ## 资源如何进入游戏
 
 1. [build_panel_resource.py](../tools/build_panel_resource.py) 和 `build_market_resource.py` 分别校验本机原始面板摘要。市场资源只接受经审阅的 Odyssey 4.5.0.1 CFX。两个补丁都对 AS3 源码锚点要求恰好命中一次。
 2. FFDec 导入修改后的脚本。构建器核对 DoABC 字节码块以外的标签，保留原版尾部数据和 CFX 版本，只压缩文件头之后的正文。重新解压回读后，在本地构建目录输出参考 CFX 和各自的差分头文件。只有二进制差分编入 DLL。
-3. [proxy.cpp](../src/plugin/proxy.cpp) 转发设备创建，[runtime.cpp](../src/runtime/runtime.cpp) 执行初始化。启用时，[scaleform_resource_patch.cpp](../src/scaleform/scaleform_resource_patch.cpp) 校验当前游戏可执行文件，确认资源查找函数唯一且位置符合预期，再通过 MinHook 接入资源查找。
+3. [proxy.cpp](../src/plugin/proxy.cpp) 转发设备创建，[runtime.cpp](../src/runtime/runtime.cpp) 执行初始化。启用时，[scaleform_resource_patch.cpp](../src/scaleform/scaleform_resource_patch.cpp) 先校验客户端和公共接口，输入通信准备成功后才允许替换资源。任一入口初始化失败则撤回本次更改。
 4. `hook_find_resource` 先调用原函数，再匹配目标资源全名。通过对应资源的检查后，`replace_movie` 在内存中用本机原件重建修改后的面板，确认可写范围和容量后，放入游戏拥有的缓冲区并更新长度。原指针仍由游戏管理，已替换的内容可重复识别。若校验或重建失败，原界面保持不变。游戏磁盘文件不会被修改。
 
 产物使用静态链接的 libdeflate 在进程内重建资源，不向玩家附带完整 CFX。玩家安装时只需要 `EDUI-Plus.dll`，并须预先安装 edloader。差分仍源自本机游戏资源。DLL 仅不含完整面板的事实不等于自动获得发行游戏内容的许可，正式公开前须由仓库维护者决定许可及分发政策。
@@ -156,7 +164,7 @@ Get-Content -LiteralPath "$loader\logs\EDUI-Plus.log" -Tail 60
 | `Expected one source anchor` | 对照同一版原件重新导出的类和 FFDec 版本，缩小到唯一上下文。保留单次命中断言 |
 | 加载清单有 EDUI-Plus，没有本次启动记录 | 检查实际 loader 根目录、设备创建转发及配置。仅清单条目无法证明初始化完成 |
 | `requires edloader, forwarding only` | 确认通过 edloader 加载。如果清单里已写插件名，核对当前进程实际使用的加载器根目录 |
-| `game executable is not a reviewed Odyssey build` 或资源查找签名校验失败 | 核对游戏构建档案，重新检查原件与函数匹配。更新适配时一起复核 [game_builds.h](../src/compatibility/game_builds.h)、Python 的 `STOCK`、资源函数特征码和测试样本 |
+| `expected Elite Dangerous Odyssey 4.5 client` 或资源查找签名校验失败 | 核对游戏构建与客户端标识，使用 `test_resource.exe --check-compatibility` 复查共用接口。更新适配时一起复核 [game_builds.h](../src/compatibility/game_builds.h)、Python 的 `STOCK`、资源函数特征码和测试样本 |
 | `resource lookup hook is active` 或 `observed GFx lookup` | 进入驾驶舱查看是否出现 `CockpitExternalPanel:gfx requested`。前两条只能证明查找入口可用 |
 | `entry not ready`、`invalid or unwritable header` 或 `buffer not writable` | 检查同次启动后续查询是否成功。插件不会修改资源的内存权限 |
 | `no matching buffer length` 或 `buffer content mismatch` | 核对同名面板的其他模组和原始资源的长度、摘要。0.3.14 的笼统日志 `panel not ready or stock buffer mismatch` 无法单独确认原因 |

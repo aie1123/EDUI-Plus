@@ -104,19 +104,28 @@ std::size_t refresh(wchar_t const *snapshot) noexcept {
   return aliases.size();
 }
 
-bool matches(std::string_view request) noexcept {
+Match lookup(std::string_view request) noexcept {
   const auto split = request.find('|');
-  if (split == 0 || split > 512 || request.size() - split - 1 > 80) return false;
+  if (split == 0 || split > 512 || request.size() - split - 1 > 80) return Match::none;
   try {
-    auto query = normalize(request.substr(split + 1));
-    if (query.empty()) return false;
+    auto printable = [](std::string_view value) {
+      for (unsigned char c : value) if (c < 32 || c > 126) return false;
+      return true;
+    };
+    auto text = request.substr(split + 1);
+    if (text.empty() || !printable(text)) return Match::none;
+    auto query = normalize(text);
     auto label = request.substr(0, split);
-    if (label.front() == '$') return symbol(label).find(query) != std::string::npos;
+    auto contains = [&](std::string_view key) {
+      return !query.empty() && key.find(query) != std::string::npos ? Match::alias : Match::none;
+    };
+    if (label.front() == '$') return contains(symbol(label));
     std::lock_guard guard(aliases_mutex);
     auto found = aliases.find(std::string(label));
-    return found != aliases.end() && found->second.find(query) != std::string::npos;
+    if (found != aliases.end()) return contains(found->second);
+    return printable(label) ? Match::literal : Match::none;
   } catch (...) {
-    return false;
+    return Match::none;
   }
 }
 } // namespace edui_plus::market_search

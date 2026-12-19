@@ -12,6 +12,8 @@ parser.add_argument("--stage", type=Path, help="Directory containing the staged 
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--disabled", action="store_true")
 mode.add_argument("--without-loader", action="store_true")
+mode.add_argument("--compatible", action="store_true", help="Check a development INI with explicit auto")
+mode.add_argument("--old-ini", action="store_true", help="A stale development setting must not block automatic checks")
 args = parser.parse_args()
 
 build = Path(__file__).resolve().parents[1] / "build"
@@ -30,6 +32,10 @@ assert list((root / "plugins").iterdir()) == [root / "plugins" / name]
 (root / "edloader.txt").write_text("EDUI-Plus.dll\n", encoding="ascii")
 if args.disabled:
     (root / "config/EDUI-Plus.ini").write_text("[EDUI-Plus]\nenabled=0\n")
+if args.compatible:
+    (root / "config/EDUI-Plus.ini").write_text("[EDUI-Plus]\ncompatibility=auto\n")
+if args.old_ini:
+    (root / "config/EDUI-Plus.ini").write_text("[EDUI-Plus]\ncompatibility=strict\n")
 if args.without_loader:
     module = root / "plugins" / name
 else:
@@ -59,4 +65,5 @@ assert "device: first D3D11 device ready" in log
 if args.disabled:
     assert "config: disabled" in log and "resource:" not in log
 else:
-    assert "game executable is not a reviewed Odyssey build" in log
+    assert "compatibility mode: auto" in log and "expected Elite Dangerous Odyssey 4.5 client" in log
+    assert "search:" not in log

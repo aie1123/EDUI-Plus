@@ -1,5 +1,7 @@
 #include "runtime.h"
 #include "scaleform/scaleform_resource_patch.h"
+#include "localization/locale.h"
+#include "probe/bridge.h"
 
 #include <windows.h>
 
@@ -241,6 +243,9 @@ BOOL CALLBACK initialize_once(PINIT_ONCE, PVOID, PVOID *) noexcept {
     if (state.enabled && environment(L"EDLOADER_CONFIG_DIR").empty()) {
       log_line(L"EDUI-Plus requires edloader, forwarding only");
     } else if (state.enabled) {
+      log_line(L"compatibility mode: auto");
+      if (probe::connect()) log_line(L"probe: optional observer connected");
+      localization::configure(ini_value(L"language"), log_line);
       scaleform_resource_patch::initialize(log_line);
     }
   } catch (...) {

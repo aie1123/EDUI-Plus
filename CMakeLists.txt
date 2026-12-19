@@ -1,11 +1,19 @@
 cmake_minimum_required(VERSION 3.25)
 
-project("EDUI-Plus" VERSION 0.3.15 LANGUAGES C CXX RC)
+project("EDUI-Plus" VERSION 0.3.16 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+# The read-only developer tool needs neither game movies nor player dependencies.
+option(EDUI_PROBE_ONLY "Configure the developer probe without player assets" OFF)
+add_subdirectory(third_party/minhook EXCLUDE_FROM_ALL)
+add_subdirectory(src/probe)
+if(EDUI_PROBE_ONLY)
+  return()
+endif()
 
 # Use the pinned libdeflate zlib codec statically. No extra runtime DLL.
 include(FetchContent)
@@ -44,6 +52,11 @@ set(plugin_sources
   src/plugin/EDUI-Plus.def
   src/plugin/EDUI-Plus.rc.in
   src/compatibility/game_builds.h
+  src/compatibility/ui_compatibility.h
+  src/probe/bridge.h
+  src/localization/locale.h
+  src/localization/locale.cpp
+  src/scaleform/panel_locales.h
   src/runtime/runtime.cpp
   src/runtime/runtime.h
   src/runtime/log_callback.h
@@ -63,7 +76,6 @@ set_source_files_properties(src/plugin/EDUI-Plus.rc.in src/features/navigation_s
 source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}/src" FILES ${plugin_sources})
 add_library(EDUI-Plus SHARED "${CMAKE_CURRENT_BINARY_DIR}/EDUI-Plus.rc" ${plugin_sources})
 
-add_subdirectory(third_party/minhook EXCLUDE_FROM_ALL)
 target_compile_definitions(EDUI-Plus PRIVATE EDUI_PLUS_VERSION=L"${PROJECT_VERSION}")
 
 target_compile_definitions(EDUI-Plus PRIVATE
@@ -79,14 +91,11 @@ target_compile_options(EDUI-Plus PRIVATE
 )
 
 set(panel_dir "${CMAKE_SOURCE_DIR}/build/native-package")
-if(NOT EXISTS "${panel_dir}/panel_delta.h")
-  message(FATAL_ERROR "Generate build/native-package/panel_delta.h with tools/build_panel_resource.py first. See README.md.")
-endif()
-if(NOT EXISTS "${panel_dir}/market_delta.h")
-  message(FATAL_ERROR "Generate build/native-package/market_delta.h with tools/build_market_resource.py using your local market CFX. See README.md.")
+if(NOT EXISTS "${panel_dir}/localized_deltas.h")
+  message(FATAL_ERROR "Generate all locale deltas with tools/build_localized_panels.py first. See README.md.")
 endif()
 target_include_directories(EDUI-Plus PRIVATE src "${panel_dir}")
-target_link_libraries(EDUI-Plus PRIVATE minhook libdeflate::libdeflate_static bcrypt user32 shell32 ole32 yyjson)
+target_link_libraries(EDUI-Plus PRIVATE minhook libdeflate::libdeflate_static bcrypt user32 shell32 ole32 yyjson version)
 set_target_properties(EDUI-Plus PROPERTIES
   PREFIX ""
   OUTPUT_NAME "${PROJECT_NAME}"
@@ -108,8 +117,10 @@ target_link_libraries(navigation_preview PRIVATE windowsapp)
 add_executable(panel_replay EXCLUDE_FROM_ALL offline/replay/panel_replay.cpp offline/replay/navigation_panel.cpp)
 target_compile_options(panel_replay PRIVATE /W4 /EHsc /permissive-)
 
-add_executable(test_resource EXCLUDE_FROM_ALL tests/test_resource.cpp src/features/market_search/market_aliases.cpp)
-target_include_directories(test_resource PRIVATE src "${panel_dir}")
-target_compile_definitions(test_resource PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
-target_compile_options(test_resource PRIVATE /W4 /EHsc /permissive-)
-target_link_libraries(test_resource PRIVATE minhook libdeflate::libdeflate_static bcrypt user32 shell32 ole32 yyjson)
+foreach(test IN ITEMS test_resource test_localized_panels)
+  add_executable(${test} EXCLUDE_FROM_ALL tests/${test}.cpp src/features/market_search/market_aliases.cpp src/localization/locale.cpp)
+  target_include_directories(${test} PRIVATE src "${panel_dir}")
+  target_compile_definitions(${test} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+  target_compile_options(${test} PRIVATE /W4 /EHsc /permissive- /utf-8)
+  target_link_libraries(${test} PRIVATE minhook libdeflate::libdeflate_static bcrypt user32 shell32 ole32 yyjson version)
+endforeach()

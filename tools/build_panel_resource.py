@@ -9,6 +9,8 @@ import tempfile
 import zlib
 
 from panel_delta import write_delta
+from localization import LOCALES
+from panel_text import translate_panel, check_labels
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
@@ -49,6 +51,7 @@ def main():
     parser.add_argument("--stock", type=Path, default=BUILD / "stock.cfx")
     parser.add_argument("--ffdec", type=Path, default=BUILD / "ffdec/ffdec-cli.jar")
     parser.add_argument("--java", default="java")
+    parser.add_argument("--locale", choices=LOCALES, default="en-GB")
     parser.add_argument("--output-dir", type=Path, default=BUILD / "native-package")
     args = parser.parse_args()
     sys.path.insert(0, str(BUILD / "ui-check-deps"))
@@ -66,7 +69,8 @@ def main():
         src, mod = work / "original.gfx", work / "modified.gfx"
         src.write_bytes(original[:4] + struct.pack("<I", len(original)) + original[8:])
         ffdec("-selectclass", CLASS, "-export", "script", work, src)
-        subprocess.run([sys.executable, ROOT / "tools/patch_scaleform.py", work / "scripts"], check=True)
+        subprocess.run([sys.executable, "-B", ROOT / "tools/patch_scaleform.py", work / "scripts"], check=True)
+        translate_panel(work / PANEL, args.locale, market=False)
         ffdec("-importScript", src, mod, work / "scripts")
         movie = mod.read_bytes()
         checked(movie[:4] == original[:4] and split_abc(movie) == (before, after, b""),
@@ -79,6 +83,7 @@ def main():
         verify = work / "verify"
         ffdec("-selectclass", CLASS, "-export", "script", verify, final)
         code = (verify / PANEL).read_text(encoding="utf-8")
+        check_labels(code, args.locale, market=False)
         skin = (verify / "scripts/elite/skins/InputFieldSkin.as").read_text(encoding="utf-8")
         for token in ("beginSearchEditing", "endSearchEditing", "enterSoftKeyboardMode()", "exitSoftKeyboardMode()", "addFrameScript"):
             checked(token in skin, f"missing editor method: {token}")

@@ -1,6 +1,6 @@
       public function setSearchQuery(value:String) : void
       {
-         this._searchQuery = value.toUpperCase().replace(/^\s+|\s+$/g,"");
+         this._searchQuery = value.replace(/[^\x20-\x7e]/g,"").toUpperCase().replace(/^\s+|\s+$/g,"");
          var source:ArrayCollection = this.activeSearchSource();
          if(source != null)
          {
@@ -49,9 +49,8 @@
                continue;
             }
             var label:String = String(item.label || "");
-            var display:String = UIApplication.communicationManager.Translate(label);
-            if((display || label).charAt(0) != "$" && (display || label).toUpperCase().indexOf(this._searchQuery) >= 0 ||
-               UIApplication.communicationManager.GetGenericParam("EDUI-Plus.Search.MarketMatch." + label + "|" + this._searchQuery) == 1)
+            var match:int = UIApplication.communicationManager.GetGenericParam("EDUI-Plus.Search.MarketMatch." + label + "|" + this._searchQuery);
+            if(match == 1 || match == 2 && label.toUpperCase().indexOf(this._searchQuery) >= 0)
             {
                if(heading != null)
                {

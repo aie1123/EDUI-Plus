@@ -114,6 +114,8 @@ void test_dispatch_delivery() {
   CHECK(request("EDUI-Plus.Search.PanelVersion") == 1);
   CHECK(!kb::editing_owner && !kb::message_hook);
   CHECK(request("EDUI-Plus.Search.MarketMatch.$gold_name;|GOLD") == 1);
+  CHECK(request("EDUI-Plus.Search.MarketMatch.$gold_name;|G\xe9\xbb\x84\xe9\x87\x91OLD") == 0);
+  CHECK(request("EDUI-Plus.Search.MarketMatch.Gold scrap|GOLD") == 2);
   CHECK(request("EDUI-Plus.Search.MarketMatch.$gold_name;|NAME") == 0);
   CHECK(request("EDUI-Plus.Search.MarketMatch.$powergenerators_name;|Power Gen") == 1);
   CHECK(request("EDUI-Plus.Search.MarketMatch.$opal_name;|VOID OPAL") == 1);
@@ -199,6 +201,12 @@ void test_keyboard_messages() {
   };
   BYTE state[256]{};
   CHECK(SetKeyboardState(state));
+  for (const auto ch : {L'\u9ec4', L'\u91d1', L'\u0416'}) {
+    CHECK(PostMessageW(window, WM_CHAR, ch, 1));
+    CHECK(PeekMessageW(&message, window, WM_CHAR, WM_CHAR, PM_REMOVE));
+    keyboard::process_window_message(message, window, now);
+    CHECK(keyboard::read_index == keyboard::write_index);
+  }
   send('K');
   send('A');
   send('L');
@@ -252,6 +260,70 @@ void test_build_profiles() {
   std::cout << "PASS exact executable profiles: " << supported_game_builds.size() << std::endl;
 }
 
+void test_ui_compatibility(wchar_t const *path, HMODULE image,
+                           edui_plus::compatibility::game_build_profile const &known) {
+  using namespace edui_plus::compatibility;
+  CHECK(inspect(path, image));
+  CHECK(inspect(L"not-a-game.exe", image, {}).reason == failure::client);
+  CHECK(check_interfaces({}).reason == failure::image);
+
+  // 4.5.0.2 is the source of the reviewed ABI fingerprint. Earlier exact
+  // builds are still supported without assuming their other code is equal.
+  if (known.version != "Odyssey 4.5.0.2 (r337764/r0)") return;
+  auto hidden = inspect(path, image, {});
+  CHECK(hidden && hidden.profile.executable_sha256.empty());
+  CHECK(hidden.profile.resource_lookup_rva == known.resource_lookup_rva);
+  CHECK(hidden.profile.communication_dispatch_rva == known.communication_dispatch_rva);
+  CHECK(hidden.profile.get_generic_param_method == known.get_generic_param_method);
+
+  // All mutations below are on synthetic views of a private, non-executable
+  // byte vector. The file and the read-only mapping are untouched.
+  auto sample = read_ui_image(image);
+  Bytes code(sample.code.data.begin(), sample.code.data.end());
+  std::vector<RUNTIME_FUNCTION> functions(sample.functions.begin(), sample.functions.end());
+  sample.code.data = code;
+  sample.functions = functions;
+  const auto lookup = known.resource_lookup_rva - sample.code.rva;
+  const auto dispatch = known.communication_dispatch_rva - sample.code.rva;
+  const auto move = [&](size_t offset, DWORD delta) {
+    const auto value = word_at(code, offset) + delta;
+    std::memcpy(code.data() + offset, &value, sizeof(value));
+  };
+  constexpr DWORD shift = 0x1000;
+  sample.code.rva += shift;
+  sample.names.rva += shift;
+  sample.globals.rva += shift;
+  for (auto &fn : functions) {
+    fn.BeginAddress += shift;
+    fn.EndAddress += shift;
+  }
+  move(dispatch + 36, 0u - shift); // The pointer to the image base.
+  move(dispatch + 58, shift);      // The dispatch table and all branch RVAs.
+  for (unsigned i = 0; i < 34; ++i) move(dispatch + 0x850 + 4 * i, shift);
+  auto relocated = check_interfaces(sample);
+  CHECK(relocated && relocated.profile.resource_lookup_rva == known.resource_lookup_rva + shift);
+  CHECK(relocated.profile.communication_dispatch_rva == known.communication_dispatch_rva + shift);
+  CHECK(check_interfaces(sample, &known).reason == failure::resource);
+
+  auto corrupt = [&](size_t offset, failure expected) {
+    code.at(offset) ^= 1;
+    CHECK(check_interfaces(sample).reason == expected);
+    code.at(offset) ^= 1;
+  };
+  corrupt(lookup + 96, failure::resource); // Beyond the original pattern.
+  corrupt(dispatch + 0x798, failure::dispatcher);
+  corrupt(dispatch + 0x850 + 4 * 27, failure::dispatcher);
+  const auto registration = std::find_if(functions.begin(), functions.end(), [&](auto const &fn) {
+    return fn.EndAddress - fn.BeginAddress == 2607 && registered_names(sample, fn.BeginAddress);
+  });
+  CHECK(registration != functions.end());
+  corrupt(registration->BeginAddress - sample.code.rva + 2180, failure::methods); // Wrong method name.
+  corrupt(registration->BeginAddress - sample.code.rva + 2128, failure::methods); // Wrong method ID.
+  std::copy_n(code.begin() + lookup, kFindPattern.size(), code.begin());
+  CHECK(check_interfaces(sample).reason == failure::resource); // Ambiguous entry point.
+  std::cout << "PASS automatic checks, hidden profile, relocated UI, ambiguity, methods and return contract\n";
+}
+
 void test_market_aliases() {
   namespace market = edui_plus::market_search;
   const auto fixture_path = fs::temp_directory_path() /
@@ -282,7 +354,36 @@ void test_market_aliases() {
   std::cout << "PASS localized market aliases, stale, partial and missing snapshot\n";
 }
 
+// Check a new local game build before starting it. This path never invokes
+// the loader, the game, or either installation routine.
+int check_offline(wchar_t const *path) {
+  using namespace edui_plus::compatibility;
+  HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+  CHECK(file != INVALID_HANDLE_VALUE);
+  HANDLE mapping = CreateFileMappingW(file, nullptr, PAGE_READONLY | SEC_IMAGE_NO_EXECUTE, 0, 0, nullptr);
+  CloseHandle(file);
+  CHECK(mapping);
+  auto image = static_cast<HMODULE>(MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0));
+  CloseHandle(mapping);
+  CHECK(image);
+  // Deliberately hide the entire table to exercise compatibility independently.
+  const auto candidate = inspect(path, image, {});
+  UnmapViewOfFile(image);
+  if (!candidate) {
+    std::wcerr << L"NO MATCH: " << failure_text(candidate.reason) << std::endl;
+    return 1;
+  }
+  if (auto *known = identify_game_build(path)) {
+    CHECK(candidate.profile.resource_lookup_rva == known->resource_lookup_rva);
+    CHECK(candidate.profile.communication_dispatch_rva == known->communication_dispatch_rva);
+    CHECK(candidate.profile.get_generic_param_method == known->get_generic_param_method);
+  }
+  std::cout << "PASS offline UI interface checks with all profiles hidden. Panel resources still need validation.\n";
+  return 0;
+}
+
 int wmain(int argc, wchar_t **argv) try {
+  if (argc == 3 && std::wstring_view(argv[1]) == L"--check-compatibility") return check_offline(argv[2]);
   test_market_aliases();
   if (argc == 2 && std::wstring_view(argv[1]) == L"--local-market") {
     const auto rows = edui_plus::market_search::refresh();
@@ -298,9 +399,9 @@ int wmain(int argc, wchar_t **argv) try {
   CHECK(argc == 4);
 #endif
   test_build_profiles();
-  auto const *build = identify_game_build(argv[1]);
+  auto const *build = edui_plus::compatibility::identify_game_build(argv[1]);
   CHECK(build);
-  CHECK(!identify_game_build(argv[0]));
+  CHECK(!edui_plus::compatibility::identify_game_build(argv[0]));
   std::wcout << L"PASS reviewed game " << build->version.data() << std::endl;
   // Read-only image mapping, no Windows loader or entry point.
   auto file = CreateFileW(argv[1], GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
@@ -311,8 +412,7 @@ int wmain(int argc, wchar_t **argv) try {
   CHECK(!memcmp(reinterpret_cast<unsigned char *>(image) + build->communication_dispatch_rva,
                 edui_plus::search_keyboard::communication_dispatch_entry,
                 sizeof(edui_plus::search_keyboard::communication_dispatch_entry)));
-  CHECK(locate_find_function(image, build->resource_lookup_rva) ==
-        reinterpret_cast<uintptr_t>(image) + build->resource_lookup_rva);
+  test_ui_compatibility(argv[1], image, *build);
   test_binding(image, *build);
   UnmapViewOfFile(image);
   CloseHandle(mapping);
@@ -335,6 +435,10 @@ int wmain(int argc, wchar_t **argv) try {
   tampered[0] ^= 1;
   CHECK(!apply_delta(original, segments, tampered, actual));
   CHECK(!reconstruct_panel(std::span(stock).first(20)));
+  auto too_small = cockpit_recipe;
+  too_small.stock_size = 1024;
+  bool exceeded{};
+  CHECK(!reconstruct_panel(stock, too_small, cfx_bytes, &exceeded) && exceeded);
   CHECK(cfx_bytes.empty());
   auto buffer = stock;
   CHECK(replace_movie(nullptr) == result::not_ready);
@@ -347,6 +451,12 @@ int wmain(int argc, wchar_t **argv) try {
   log_line = print;
   CHECK(MH_Initialize() == MH_OK);
   auto *target = reinterpret_cast<void *>(&lookup);
+  // A rejected UI bridge must not leave even a disabled resource hook behind.
+  auto invalid = *build;
+  invalid.communication_dispatch_rva = 0; // Test EXE header, never game code.
+  CHECK(!install_hooks(GetModuleHandleW(nullptr), nullptr, target, invalid));
+  CHECK(MH_RemoveHook(target) == MH_ERROR_NOT_CREATED);
+  CHECK(buffer == stock && cfx_bytes.empty());
   CHECK(MH_CreateHook(target, reinterpret_cast<void *>(&hook_find_resource),
                       reinterpret_cast<void **>(&original_find)) == MH_OK);
   CHECK(MH_EnableHook(target) == MH_OK);

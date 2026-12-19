@@ -109,7 +109,7 @@
 
       private function applySearchText(value:String, caret:int = -1) : void
       {
-         var next:String = value.replace(/[\x00-\x1f\x7f]/g,"").toUpperCase().substr(0,80);
+         var next:String = value.replace(/[^\x20-\x7e]/g,"").toUpperCase().substr(0,80);
          if(caret < 0)
          {
             caret = next.length;
@@ -333,26 +333,27 @@
          {
             return;
          }
-         var label:String = Button(event.currentTarget).label;
-         if(label == "BACK")
+         // The first 13 buttons type characters. Actions keep fixed positions in every locale.
+         var index:int = this.searchKeyButtons.indexOf(event.currentTarget);
+         if(index == 17)
          {
             this.closeSearch(true);
          }
-         else if(label == "RESULTS")
+         else if(index == 16)
          {
             this.finishSearchEditing(true);
          }
-         else if(label == "NEXT")
+         else if(index == 15)
          {
             this.updateSearchKeys(true);
          }
-         else if(label == "DEL")
+         else if(index == 14)
          {
             this.applySearchText(this.searchInput.text.slice(0,-1));
          }
-         else
+         else if(index >= 0 && index <= 13)
          {
-            this.applySearchText(this.searchInput.text + (label == "SPACE" ? " " : label));
+            this.applySearchText(this.searchInput.text + (index == 13 ? " " : Button(event.currentTarget).label));
          }
       }
 
@@ -424,7 +425,7 @@
          {
             return items;
          }
-         var query:String = this.searchInput.text.replace(/^\s+|\s+$/g,"").toLowerCase();
+         var query:String = this.searchInput.text.replace(/[^\x20-\x7e]/g,"").replace(/^\s+|\s+$/g,"").toLowerCase();
          if(!query)
          {
             return items;

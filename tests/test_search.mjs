@@ -255,10 +255,21 @@ assert.equal(panel.focus.label,"N");
 panel.focus.select();assert.equal(panel.searchInput.text,"AN");
 assert(panel.handleNativeSearchInput(null,{type:"down",buttonID:"UI_Down"},null));
 assert(panel.searchKeys.visible,"keep keys available with no results");
-panel.searchKeyButtons.find(key=>key.label==="BACK").select();returned();
+assert.equal(panel.searchKeyButtons.length,18);
+// Action indices stay fixed even if a translation shares a label with a typed key.
+panel.searchKeyButtons[13].select();assert.equal(panel.searchInput.text,"AN ");
+panel.searchKeyButtons[14].select();assert.equal(panel.searchInput.text,"AN");
+panel.searchKeyButtons[15].select();assert.equal(panel.searchKeyButtons[0].label,"0");
+panel.searchKeyButtons[17].select();returned();
+start();type("kali");
+keyboard.controllerUp=true;button("UI_Up");frame();keyboard.controllerUp=false;
+panel.searchKeyButtons[16].select();assert.equal(panel.focus,panel.locationList);
+assert(panel.handleNativeSearchInput(null,{type:"down",buttonID:"UI_Back"},null));returned();
 
 keyboard.available=false;
 start();
+listeners.get("SetInputText")("黄金ÉßД");assert.equal(panel.searchInput.text,"");
+field.emit("textInput",{text:"氢AЖ-1"});assert.equal(panel.searchInput.text,"A-1");
 listeners.get("SetInputText")("kali");assert.equal(panel.searchInput.text,"KALI");
 field.emit("textInput",{text:" 2"});assert.equal(panel.searchInput.text,"KALI 2");
 field.emit("keyDown",{keyCode:8});assert.equal(panel.searchInput.text,"KALI ");

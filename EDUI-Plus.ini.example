@@ -2,5 +2,9 @@
 ; 0 keeps the downstream renderer untouched while still loading the module.
 enabled = 1
 
+; auto follows the game. Force zh-CN if a Chinese localization still reports English.
+; en-GB, fr-FR, de-DE, ru-RU, es-ES, pt-BR, zh-CN. Search text stays English.
+language = auto
+
 ; EDUI-Plus requires edloader. Leave this empty to follow edloader.txt.
 next_dll =

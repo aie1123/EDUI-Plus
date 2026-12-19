@@ -11,6 +11,8 @@ import zlib
 from build_panel_resource import BUILD, checked, split_abc
 from panel_delta import write_delta
 from patch_market import CONTENT, MARKET, SKIN, patch_scripts
+from localization import LOCALES
+from panel_text import translate_panel, check_labels
 
 STOCK = "c372fbb12cf9cc63e9721af65366cceced1adfd9d91cdab1bd2abced05e4c088"
 CLASSES = "components.Content,components.MarketItemsContainer,elite.skins.InputFieldSkin"
@@ -22,6 +24,7 @@ def main():
     parser.add_argument("--output-dir", type=Path, default=BUILD / "native-package")
     parser.add_argument("--ffdec", type=Path, default=BUILD / "ffdec/ffdec-cli.jar")
     parser.add_argument("--java", default="java")
+    parser.add_argument("--locale", choices=LOCALES, default="en-GB")
     args = parser.parse_args()
     sys.path.insert(0, str(BUILD / "ui-check-deps"))
     import zopfli.zlib
@@ -39,6 +42,7 @@ def main():
         src.write_bytes(original[:4] + struct.pack("<I", len(original)) + original[8:])
         ffdec("-selectclass", CLASSES, "-export", "script", work, src)
         patch_scripts(work / "scripts")
+        translate_panel(work / "scripts" / CONTENT, args.locale, market=True)
         ffdec("-importScript", src, mod, work / "scripts")
         movie = mod.read_bytes()
         checked(movie[:4] == original[:4] and split_abc(movie) == (before, after, b""),
@@ -51,13 +55,14 @@ def main():
         verify = work / "verify"
         ffdec("-selectclass", CLASSES, "-export", "script", verify, final)
         content = (verify / "scripts" / CONTENT).read_text(encoding="utf-8")
+        check_labels(content, args.locale, market=True)
         market = (verify / "scripts" / MARKET).read_text(encoding="utf-8")
         skin = (verify / "scripts" / SKIN).read_text(encoding="utf-8")
         for token in ("id=\"searchButton\"", "icons.Search_16px", "onSearchButtonSelect",
                       "TextInputBegin", "EDUI-Plus.Search.Read", "EDUI-Plus.Search.MarketRefresh", "purpleButtonStyle",
                       "MarketStates.MARKET_STATE_BUYFROM", "MarketStates.MARKET_STATE_SELLTO"):
             checked(token in content, f"missing market control after compilation: {token}")
-        for token in ("this._buyDataProvider", "this._sellDataProvider", ".Translate(label)", "EDUI-Plus.Search.MarketMatch.",
+        for token in ("this._buyDataProvider", "this._sellDataProvider", "EDUI-Plus.Search.MarketMatch.",
                       "this.bindMarketSearch(_loc1_)", "onMarketItemSelect(this._state,_loc2_.id)"):
             checked(token in market, f"missing market list behavior after compilation: {token}")
         for token in ("beginSearchEditing", "endSearchEditing", "addFrameScript"):

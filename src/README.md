@@ -4,7 +4,9 @@
 | --- | --- |
 | [plugin](plugin/) | DLL entry point, D3D11 exports, Windows file metadata, and third-party notices |
 | [runtime](runtime/) | One-time startup, edloader configuration, logging, and forwarding to the next renderer |
-| [compatibility](compatibility/) | Exact executable profiles and the per-build resource and communication function locations |
+| [compatibility](compatibility/) | Reviewed profiles and automatic interface checks for other Odyssey 4.5 clients |
+| [localization](localization/) | Session language selection for the [seven catalogs](../l10n/) |
+| [probe](probe/) | Optional read-only developer observer and subscriber interface |
 | [scaleform](scaleform/) | Game version checks, Scaleform resource lookup, and in-memory panel reconstruction |
 | [features/navigation_search](features/navigation_search/) | Navigation search, keyboard input, controller support, and focus management |
 | [features/market_search](features/market_search/) | BUY and SELL list filtering, search controls, and English aliases for localized commodities |
@@ -21,4 +23,4 @@
 2. [scaleform_resource_patch.cpp](scaleform/scaleform_resource_patch.cpp) checks the game executable and sets up resource lookup and keyboard input.
 3. When the game requests the cockpit panel, the plugin verifies the original bytes, applies the compiled delta in memory, and checks the result before updating the panel. The game creates the controls and handles layout.
 
-Follow the [build and test steps](../README.md#build-and-checks) after moving files. Keep [CMake sources](../CMakeLists.txt) and the [resource test](../tests/test_resource.cpp) aligned. Panel changes also require regenerating the local `build/native-package/panel_delta.h` before compilation.
+Follow the [build and test steps](../README.md#build-and-checks) after moving files. Keep [CMake sources](../CMakeLists.txt) and the [resource test](../tests/test_resource.cpp) aligned. Rebuild all locale deltas after panel or translation edits. The controller uses button indices for actions in every language. Search text stays printable ASCII.
