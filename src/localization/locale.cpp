@@ -1,8 +1,8 @@
 #include "locale.h"
 
 #include "probe/bridge.h"
+#include "runtime/session_journal.h"
 #include <shellapi.h>
-#include <shlobj.h>
 #include <yyjson.h>
 
 #include <array>
@@ -57,20 +57,7 @@ bool active_chinese(fs::path const &dir, fs::file_time_type started) {
 }
 
 std::string_view journal_language(fs::path const &folder, fs::file_time_type started) {
-  if (folder.empty()) return {};
-  std::error_code ec;
-  fs::path current_file;
-  fs::file_time_type newest = started;
-  for (fs::directory_iterator it(folder, ec), last; !ec && it != last; it.increment(ec)) {
-    const auto &path = it->path();
-    if (!path.filename().native().starts_with(L"Journal.") || path.extension() != L".log") continue;
-    std::error_code error;
-    auto stamp = it->last_write_time(error);
-    if (!error && stamp >= newest) {
-      newest = stamp;
-      current_file = path;
-    }
-  }
+  const auto current_file = runtime::journal::latest(folder, started);
   if (current_file.empty()) return {};
   std::ifstream file(current_file, std::ios::binary);
   std::array<char, 2048> first{};
@@ -108,23 +95,13 @@ std::wstring language_argument() {
 Selection detect() {
   if (!preference.empty() && lower(std::wstring_view(preference)) != "auto")
     return resolve(preference, {}, {}, {}, {});
-  FILETIME created{}, exited{}, kernel{}, user{};
-  if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user))
-    return {"en-GB", "fallback"};
-  // On MSVC the filesystem clock uses 100 ns ticks from the Windows FILETIME epoch.
-  const auto ticks = (static_cast<std::uint64_t>(created.dwHighDateTime) << 32) | created.dwLowDateTime;
-  const auto started = fs::file_time_type(fs::file_time_type::duration(ticks));
+  const auto started = runtime::journal::process_start();
+  if (started == fs::file_time_type::max()) return {"en-GB", "fallback"};
   wchar_t game[MAX_PATH * 4]{};
   DWORD n = GetModuleFileNameW(nullptr, game, static_cast<DWORD>(std::size(game)));
   fs::path directory;
   if (n && n < std::size(game)) directory = fs::path(game).parent_path();
-  fs::path journals;
-  PWSTR saved{};
-  if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_SavedGames, KF_FLAG_DONT_VERIFY, nullptr, &saved))) {
-    std::unique_ptr<wchar_t, decltype(&CoTaskMemFree)> release(saved, CoTaskMemFree);
-    journals = fs::path(saved) / L"Frontier Developments/Elite Dangerous";
-  }
-  return resolve(preference, directory, journals, started, language_argument());
+  return resolve(preference, directory, runtime::journal::directory(), started, language_argument());
 }
 } // namespace
 

@@ -11,7 +11,7 @@ cmake -S . -B build/probe -G "Visual Studio 17 2022" -A x64 -DEDUI_PROBE_ONLY=ON
 cmake --build build/probe --config Release --target EDUI-Probe
 ```
 
-The output is `build/probe/devtools/EDUI-Probe.dll`. To exercise both modes, follow the [full player build](../../README.md#build-and-checks) through staging the player DLL, then run these commands with `$loaderDll` pointing to edloader's own DLL.
+The output is `build/probe/devtools/EDUI-Probe.dll`. To exercise both modes, follow the [full player build](../../docs/build.md#build-and-checks) through staging the player DLL, then run these commands with `$loaderDll` pointing to edloader's own DLL.
 
 ```powershell
 cmake --build --preset windows-release --target test_probe_bridge
@@ -24,7 +24,7 @@ The second build writes the probe and fixture under `build/windows-release/devto
 
 Close the game. Copy `EDUI-Probe.dll` to `%USERPROFILE%\edloader\plugins\` and edit `%USERPROFILE%\edloader\edloader.txt`. Keep the original DLL filenames and preserve other plugins in their existing order.
 
-**Standalone** — Temporarily comment out EDUI-Plus. Add the following line. The probe observes the reviewed UI interfaces, forwards the original calls and leaves the panels unchanged. It has no search controls or keyboard capture.
+**Standalone** — Temporarily comment out EDUI-Plus. Add the following line. The probe observes the reviewed UI interfaces, forwards the original calls and leaves the panels unchanged. It does not enable search, keyboard capture or custom audio.
 
 ```text
 EDUI-Probe.dll
@@ -47,7 +47,9 @@ To stop observing, remove the probe line, restore any previously commented playe
 
 ## Read the output
 
-The default file is `%USERPROFILE%\edloader\logs\EDUI-Probe.jsonl`. A custom edloader root determines the actual config and log directories. Group JSON lines by `session` to separate launches. Open the cockpit Navigation tab, use SET FILTERS, then visit the station market.
+The default file is `%USERPROFILE%\edloader\logs\EDUI-Probe.jsonl`. A custom edloader root determines the actual config and log directories. Group JSON lines by `session` to separate launches. Visit Navigation and SET FILTERS, then the station market and panel 4 → PLAYLIST. In subscriber mode check for `replaced` entries for `CockpitExternalPanel:gfx`, `TradeCargoMenu2:gfx` and `CockpitInternalPanel2:gfx`. HOME and PLAYLIST share that last resource. Opening a tab can reuse an already loaded panel.
+
+The Probe observes UI resources. Use `logs/EDUI-Plus.log` and a listening test to verify playback, background music and stopping on exit. Keep media paths, personal settings and playback history out of bug reports.
 
 - `session` records the active mode. `status` reports whether the common UI interfaces were ready.
 - `panel` records a short resource identifier ending in `:gfx`, the observation stage, format, size and first available SHA-256 for each name, stage, format and size. Empty hashes and zero bytes mean that only the name was observed. The digest is sampled once per group, so same-size changes during one session can go undetected.

@@ -1,0 +1,130 @@
+# EDUI-Plus radio labels (es-ES).
+msgid ""
+msgstr ""
+"Project-Id-Version: EDUI-Plus\n"
+"Language: es_ES\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. Source selector caption.
+msgctxt "source"
+msgid "SOURCE"
+msgstr "FUENTE"
+
+#. Original game audio source. Keep the GalNet brand.
+msgctxt "galnet"
+msgid "GalNet News"
+msgstr "Noticias GalNet"
+
+#. Stations selected by the player.
+msgctxt "network"
+msgid "INTERNET RADIO"
+msgstr "RADIO EN LÍNEA"
+
+#. Music files from local folders.
+msgctxt "local"
+msgid "LOCAL MUSIC"
+msgstr "MÚSICA LOCAL"
+
+#. EDUI-Plus audio volume only.
+msgctxt "volume"
+msgid "VOLUME"
+msgstr "VOLUMEN"
+
+#. Live stream badge.
+msgctxt "live"
+msgid "LIVE"
+msgstr "EN DIRECTO"
+
+#. Stop playback or cancel a connection.
+msgctxt "stop"
+msgid "STOP"
+msgstr "DETENER"
+
+#. Waiting for a stream.
+msgctxt "connecting"
+msgid "CONNECTING"
+msgstr "CONECTANDO"
+
+#. Try the last selection again.
+msgctxt "retry"
+msgid "RETRY"
+msgstr "REINTENTAR"
+
+#. Empty station list. Keep the exact configuration filename.
+msgctxt "empty_network"
+msgid "Add stations to EDUI-Plus.ini"
+msgstr "Añade emisoras a EDUI-Plus.ini"
+
+#. Empty local list. Keep MP3 and WAV.
+msgctxt "empty_local"
+msgid "No MP3 or WAV files in the music folder"
+msgstr "No hay MP3 ni WAV en la carpeta de música"
+
+#. The new selection failed. An older item might still be playing.
+msgctxt "failed"
+msgid "PLAYBACK FAILED"
+msgstr "FALLO DE REPRODUCCIÓN"
+
+#. Local playback is paused.
+msgctxt "paused"
+msgid "PAUSED"
+msgstr "EN PAUSA"
+
+#. No playback.
+msgctxt "stopped"
+msgid "STOPPED"
+msgstr "DETENIDO"
+
+#. Audio is playing.
+msgctxt "playing"
+msgid "PLAYING"
+msgstr "REPRODUCIENDO"
+
+#. Move list focus to the item currently playing.
+msgctxt "now"
+msgid "SHOW CURRENT ITEM"
+msgstr "VER LO QUE SUENA"
+
+#. The radio cannot be used.
+msgctxt "unavailable"
+msgid "RADIO UNAVAILABLE"
+msgstr "RADIO NO DISPONIBLE"
+
+msgctxt "restart"
+msgid "RESTART"
+msgstr "REINICIAR"
+
+msgctxt "playback"
+msgid "PLAYBACK"
+msgstr "REPRODUCCIÓN"
+
+msgctxt "mode"
+msgid "MODE"
+msgstr "MODO"
+
+msgctxt "resume"
+msgid "RESUME LAST POSITION"
+msgstr "REANUDAR PISTA"
+
+msgctxt "sequential"
+msgid "IN ORDER"
+msgstr "EN ORDEN"
+
+msgctxt "shuffle"
+msgid "SHUFFLE"
+msgstr "ALEATORIO"
+
+msgctxt "repeat_all"
+msgid "REPEAT ALL"
+msgstr "REPETIR TODO"
+
+msgctxt "repeat_one"
+msgid "REPEAT ONE"
+msgstr "REPETIR UNA"
+
+#. Loading the list.
+msgctxt "loading"
+msgid "LOADING"
+msgstr "CARGANDO"

@@ -12,7 +12,7 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "EDUI-Plus Navigation search for edloader\0"
+      VALUE "FileDescription", "EDUI-Plus - Navigation search, market search and cockpit radio for edloader\0"
       VALUE "FileVersion", "@PROJECT_VERSION@\0"
       VALUE "InternalName", "EDUI-Plus\0"
       VALUE "OriginalFilename", "EDUI-Plus.dll\0"

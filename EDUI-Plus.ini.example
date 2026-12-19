@@ -8,3 +8,28 @@ language = auto
 
 ; EDUI-Plus requires edloader. Leave this empty to follow edloader.txt.
 next_dll =
+
+; Panel 4 > Playlist. Use UTF-8. Opening the list does not start audio.
+; EDUI-Plus saves the source, volume and local playback choices here.
+; Recent items and progress are private to EDUI-Plus.radio-history.ini.
+; Choose network, local or galnet. Volume ranges from 0 to 100.
+[Radio]
+default_source = network
+volume = 35
+; Local tracks only. Choose sequential, shuffle, repeat_all or repeat_one.
+local_mode = sequential
+; Set to 0 to start selected tracks at the beginning.
+resume_local = 1
+; Show the six built-in streams after your stations. Set to 0 for your list only.
+; A matching stream URL keeps your station name and position.
+include_default_stations = 1
+
+; Uncomment a whole section and replace the example. Use a direct HTTPS stream.
+; [Radio.Station.1]
+; name = Example Radio
+; url = https://example.invalid/stream.mp3
+
+; Without a folder section, Windows Music is scanned for MP3 and WAV.
+; [Radio.Folder.1]
+; name = Example Music
+; path = D:\Example\Music

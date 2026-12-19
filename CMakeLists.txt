@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project("EDUI-Plus" VERSION 0.3.16 LANGUAGES C CXX RC)
+project("EDUI-Plus" VERSION 0.4.0 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -47,6 +47,20 @@ set(YYJSON_DISABLE_INCR_READER ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(yyjson)
 configure_file(src/plugin/EDUI-Plus.rc.in EDUI-Plus.rc @ONLY)
 
+add_library(radio_backend STATIC
+  src/features/radio/audio.cpp src/features/radio/audio.h
+  src/features/radio/game_music.cpp src/features/radio/game_music.h
+  src/features/radio/catalog.cpp src/features/radio/catalog.h
+  src/features/radio/history.cpp src/features/radio/history.h
+  src/features/radio/player.cpp src/features/radio/player.h
+  src/features/radio/shutdown_watch.h src/runtime/session_journal.h
+  src/features/radio/bridge.cpp src/features/radio/bridge.h
+)
+target_include_directories(radio_backend PUBLIC src)
+target_compile_definitions(radio_backend PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+target_compile_options(radio_backend PRIVATE /W4 /EHsc /permissive- /utf-8)
+target_link_libraries(radio_backend PUBLIC shell32 ole32 bcrypt PRIVATE yyjson)
+
 set(plugin_sources
   src/plugin/proxy.cpp
   src/plugin/EDUI-Plus.def
@@ -69,14 +83,17 @@ set(plugin_sources
   src/features/market_search/market_list.as.inc
   src/features/market_search/market_aliases.h
   src/features/market_search/market_aliases.cpp
+  src/features/radio/radio_home.as.inc
+  src/features/radio/radio_playlist.as.inc
 )
 set_source_files_properties(src/plugin/EDUI-Plus.rc.in src/features/navigation_search/search_panel.as.inc
   src/features/market_search/market_search.as.inc src/features/market_search/market_list.as.inc
+  src/features/radio/radio_home.as.inc src/features/radio/radio_playlist.as.inc
   PROPERTIES HEADER_FILE_ONLY TRUE)
 source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}/src" FILES ${plugin_sources})
 add_library(EDUI-Plus SHARED "${CMAKE_CURRENT_BINARY_DIR}/EDUI-Plus.rc" ${plugin_sources})
 
-target_compile_definitions(EDUI-Plus PRIVATE EDUI_PLUS_VERSION=L"${PROJECT_VERSION}")
+target_compile_definitions(EDUI-Plus PRIVATE EDUI_PLUS_RADIO EDUI_PLUS_VERSION=L"${PROJECT_VERSION}")
 
 target_compile_definitions(EDUI-Plus PRIVATE
   WIN32_LEAN_AND_MEAN
@@ -95,7 +112,7 @@ if(NOT EXISTS "${panel_dir}/localized_deltas.h")
   message(FATAL_ERROR "Generate all locale deltas with tools/build_localized_panels.py first. See README.md.")
 endif()
 target_include_directories(EDUI-Plus PRIVATE src "${panel_dir}")
-target_link_libraries(EDUI-Plus PRIVATE minhook libdeflate::libdeflate_static bcrypt user32 shell32 ole32 yyjson version)
+target_link_libraries(EDUI-Plus PRIVATE minhook libdeflate::libdeflate_static bcrypt user32 shell32 ole32 yyjson version radio_backend)
 set_target_properties(EDUI-Plus PROPERTIES
   PREFIX ""
   OUTPUT_NAME "${PROJECT_NAME}"
@@ -123,4 +140,12 @@ foreach(test IN ITEMS test_resource test_localized_panels)
   target_compile_definitions(${test} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
   target_compile_options(${test} PRIVATE /W4 /EHsc /permissive- /utf-8)
   target_link_libraries(${test} PRIVATE minhook libdeflate::libdeflate_static bcrypt user32 shell32 ole32 yyjson version)
+endforeach()
+target_compile_definitions(test_resource PRIVATE EDUI_PLUS_RADIO)
+target_link_libraries(test_resource PRIVATE radio_backend)
+foreach(test IN ITEMS test_radio_audio test_radio_catalog test_radio_player test_radio_history)
+  add_executable(${test} EXCLUDE_FROM_ALL tests/${test}.cpp)
+  target_compile_definitions(${test} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
+  target_compile_options(${test} PRIVATE /W4 /EHsc /permissive- /utf-8)
+  target_link_libraries(${test} PRIVATE radio_backend)
 endforeach()

@@ -55,20 +55,22 @@ void test_selection() {
 }
 
 int wmain(int argc, wchar_t **argv) try {
-  CHECK(argc == 4);
+  CHECK(argc == 5);
   test_selection();
   static_assert(std::size(panel_languages) == 7);
   const fs::path root(argv[3]);
-  for (const bool market : {false, true}) {
-    const auto &base = market ? market_recipe : cockpit_recipe;
-    const auto stock = read_movie(argv[market ? 2 : 1]);
+  for (auto panel : {&cockpit_recipe, &market_recipe, &radio_recipe}) {
+    const auto &base = *panel;
+    const bool market = panel == &market_recipe, radio = panel == &radio_recipe;
+    const auto stock = read_movie(argv[radio ? 4 : market ? 2 : 1]);
     CHECK(stock.size() == base.stock_size && digest_matches(stock.data(), static_cast<ULONG>(stock.size()), base.stock_sha));
     CHECK(&recipe_for(base, "invalid") == &base);
     for (auto code : panel_languages) {
       CHECK(lang::resolve(std::wstring(code.begin(), code.end()), {}, {}, {}, {}).code == code);
       const auto &recipe = recipe_for(base, code);
       const auto directory = code == "en-GB" ? root : root / std::string(code);
-      auto reference = read_movie(directory / (market ? "EDUI-Plus_market.cfx" : "EDUI-Plus_cockpit.cfx"));
+      auto reference = read_movie(radio ? root / "locales" / std::string(code) / "radio/_radio.cfx"
+                                        : directory / (market ? "EDUI-Plus_market.cfx" : "EDUI-Plus_cockpit.cfx"));
       Bytes rebuilt;
       auto start = GetTickCount64();
       CHECK(reconstruct_panel(stock, recipe, rebuilt));
@@ -76,7 +78,7 @@ int wmain(int argc, wchar_t **argv) try {
       CHECK(rebuilt.size() <= base.stock_size);
       Bytes expected(recipe.target_length), actual(recipe.target_length);
       CHECK(unpack(reference, expected) && unpack(rebuilt, actual) && expected == actual);
-      std::cout << "PASS " << code << (market ? " market " : " navigation ") << rebuilt.size()
+      std::cout << "PASS " << code << (radio ? " radio " : market ? " market " : " navigation ") << rebuilt.size()
                 << " bytes, " << base.stock_size - rebuilt.size() << " spare, " << elapsed << " ms\n";
     }
   }

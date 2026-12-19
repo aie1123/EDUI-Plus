@@ -1,6 +1,6 @@
-# EDUI-Plus 怎样给原生导航面板添加控件
+# EDUI-Plus 原生界面开发指南
 
-**注册发生在游戏创建 `LocationPanelNew` 时。** EDUI-Plus 在该面板的 ActionScript 3（AS3）构造流程中创建独立的 `Button`，加入现有 `VBox` 并绑定选择事件。游戏的 Scaleform GFx 负责绘制、黄色焦点和布局。edloader 负责加载 DLL，DLL 负责在游戏读取面板时提供修改后的资源。
+本指南涵盖导航、商品市场和 4 号面板的原生控件。导航搜索的注册发生在游戏创建 `LocationPanelNew` 时。 EDUI-Plus 在该面板的 ActionScript 3（AS3）构造流程中创建独立的 `Button`，加入现有 `VBox` 并绑定选择事件。游戏的 Scaleform GFx 负责绘制、黄色焦点和布局。edloader 负责加载 DLL，DLL 负责在游戏读取面板时提供修改后的资源。
 
 ## Reviewed game builds
 
@@ -10,9 +10,9 @@ The executable profiles live in [game_builds.h](../src/compatibility/game_builds
 | --- | --- | --- | --- | --- |
 | 4.5.0.0 (r337337/r0) | `acfbf3b2e497bb93390756dbb8c8e763982a22b14e790574a0f249bb1cbb18fd` | `0x6F71E0` | `0x45BF460` | Previously tested in game |
 | 4.5.0.1 (r337574/r0) | `ab682e9ac14c595729e260b7ee952b396672b0865a4a841f6782c51ed26d229e` | `0x6F7280` | `0x45BF740` | Executable, interface, and live SEARCH panel checks passed |
-| 4.5.0.2 (r337764/r0) | `b1e9c86ca6c3d7ea693cc86972562cedd6251702b19d1e1565b37108378ae8ae` | `0x6F7240` | `0x45BFB00` | Navigation and localized BUY search confirmed in game. SELL control visible |
+| 4.5.0.2 (r337764/r0) | `b1e9c86ca6c3d7ea693cc86972562cedd6251702b19d1e1565b37108378ae8ae` | `0x6F7240` | `0x45BFB00` | Navigation, localized BUY search, live radio, local music, music muting and clean exit confirmed in game. SELL control visible |
 
-All profiles check the cockpit and market resources independently. The cockpit CFX must be 630,274 bytes with SHA-256 `aa06a5415d343fad25e876f7b341f20b5f5c90d357fb41ae4006b899d9196c3e`. The market CFX must be 369,877 bytes with SHA-256 `c372fbb12cf9cc63e9721af65366cceced1adfd9d91cdab1bd2abced05e4c088`. A new executable profile does not imply that its panel resources stayed identical. If a resource differs, the plugin leaves it unchanged and logs the skip.
+The plugin checks Navigation, the market and panel 4 independently. See the [panel 4 reference](#radio) for the third resource. The cockpit CFX must be 630,274 bytes with SHA-256 `aa06a5415d343fad25e876f7b341f20b5f5c90d357fb41ae4006b899d9196c3e`. The market CFX must be 369,877 bytes with SHA-256 `c372fbb12cf9cc63e9721af65366cceced1adfd9d91cdab1bd2abced05e4c088`. A new executable profile does not imply that its panel resources stayed identical. If a resource differs, the plugin leaves it unchanged and logs the skip.
 
 <a id="native-controls"></a>
 
@@ -24,7 +24,7 @@ All profiles check the cockpit and market resources independently. The cockpit C
 
 ### 沿用现有面板增加同级按钮
 
-1. **确认目标。** 用同一界面中的多个动作交叉核对。驾驶舱导航同时具有 `SelectFilters`、`LocationSelected` 和 `ShowSystemMap`。在原始 AS3 找到 `filtersbtn` 的声明、创建、父容器、样式和事件绑定，确认这五处属于同一个类。其他同名筛选功能的区分见 [README 的事件对照](../README.md#native-interface-findings)。
+1. **确认目标。** 用同一界面中的多个动作交叉核对。驾驶舱导航同时具有 `SelectFilters`、`LocationSelected` 和 `ShowSystemMap`。在原始 AS3 找到 `filtersbtn` 的声明、创建、父容器、样式和事件绑定，确认这五处属于同一个类。其他同名筛选功能的区分见 [事件对照](build.md#native-interface-findings)。
 2. **创建一次。** 在 `LocationPanelNew` 声明独立字段，在 `createAndAddChildren()` 实例化。按下方顺序把标签和按钮插入原 `navContainer`。保留 `clearbtn` 的条件显示和原有弹性间隔。切页、重开和刷新数据都应复用已有实例。
 3. **复用外观。** 在 `setupWidthsAndHeights()` 和 `setupStyles()` 跟随相邻按钮设置尺寸与样式。图标来自当前 GFx 已有的符号。检查标签在图标上方，原按钮的尺寸、点击区域与动作保持不变。
 4. **接入动作。** 在 `init()` 为新按钮单独监听 `ButtonEvent.SELECT`。界面内行为由 AS3 处理。需要游戏执行的操作应先确认原面板已有的事件与参数。搜索结果沿用 `LocationSelected` 和地点原始 ID。完成时用键盘与手柄分别验证可进入、可返回、可重复打开。
@@ -82,6 +82,23 @@ this.searchButton.addEventListener(ButtonEvent.SELECT,this.onSearchButtonSelect)
 
 实测时先找当前交易方向下可见的商品，确认原生筛选不会隐藏它。日志中 `market: loaded local commodity aliases` 表示已读到名称对，`market: English commodity alias matched` 表示至少一次别名匹配。列表和焦点需在游戏里核对。
 
+<a id="radio"></a>
+
+### 4 号面板的电台和本地音乐
+
+v0.4.0 将网络电台和本地音乐加入原有的 GalNet 播放列表。参见[音源配置与操作](../README.zh-CN.md#4-号面板的电台和音乐)。
+
+首页和播放列表共用 `CockpitInternalPanel2:gfx`。原件为 CFX v22，长度 581,675 字节，SHA-256 为 `9f5742ce1c4e8ed517ae03429736d483464f294d0dca3dada165953efe4f299c`。将原件保存在 `build/references/radio-stock/stock.cfx`。[build_radio_resource.py](../tools/build_radio_resource.py) 用 FFDec 26.6.0 一次导入两个类，检查 DoABC 之外的标签，恢复原有 2,554 字节尾部，再回读验证。每种语言的 `verified_home.as` 和 `verified_playlist.as` 位于 `build/native-package/locales/<语言>/radio/`。仅差分编入玩家 DLL。
+
+- [播放列表](../tools/patch_radio_playlist.py)在 `components.panels.AudioPanel` 的原生 `VBox` 中添加音源按钮和音量控件。自定义列表使用独立 `VMenu`，保留 GalNet 的原始数据和事件。打开时请求 `Refresh`，选择行时以 `Play.<音源>.<行号>.<目录版本>` 提交，避免目录刷新后误播其他曲目。
+- [首页](../tools/patch_radio_home.py)复用 `components.audio.AudioPlayer` 的上一项、播放和下一项按钮。自定义音频活跃时转交播放器，空闲时沿用原事件。GalNet 开始播放时停止自定义音频。
+- [播放列表交互](../src/features/radio/radio_playlist.as.inc)通过 `_showEffect.addIgnore` 排除随音源切换的控件。原生入场动画在结束和被中断时都会将目标设为可见，可能让 GalNet 空列表提示和自动移除选项重叠到其他音源上。[回放测试](../tests/test_radio_playlist.mjs)覆盖动画结束前切换音源的情况。
+- 本地音乐的 `Restart` 只重播已确认播放或已暂停的本地曲目。`NextMode` 和 `ToggleResume` 分别切换播放模式和续播偏好。[播放器](../src/features/radio/player.cpp)负责曲终切歌和手动切歌，单曲循环只影响曲终动作，随机顺序在本地列表变化或切换模式时重建。
+- [通信层](../src/features/radio/bridge.cpp)识别 `EDUI-Plus.Radio.*`。后台线程读取 UTF-8 配置、扫描目录并通过 Windows Media Foundation 播放。界面通过状态值和分段显示名更新列表与进度，不接收电台地址或音乐路径。日志同样省略这些信息。
+- [电台目录](../src/features/radio/catalog.cpp)先读取个人配置，再按直播地址补齐 6 个预置台。`include_default_stations = 0` 可关闭预置台。保存音量和音源时不把预置台写回 INI。
+- [游戏配乐控制](../src/features/radio/game_music.cpp)在播放线程通过游戏导出的 Wwise 接口请求背景音乐静音。仅在自定义音频确认播放且音量大于零时请求。原本已静音或接口缺失时不接管。暂停、停止、播完、音量归零和线程退出时释放自己的静音请求。切台失败且旧音频继续播放时保持静音。
+- 退出时检查日志中的 `stopped for confirmed quit` 或 `stopped for Journal Shutdown`。前者来自暂停菜单的确认事件，后者由[后台检查](../src/features/radio/shutdown_watch.h)识别本次启动的 Journal 新增的末尾记录。两条路径都先停止播放并取消切歌和重连，音频线程将输出归零后再释放资源。关闭面板、打开退出选项和取消退出都应保持播放。不要在 `DllMain` 中等待线程或调用音频接口。
+
 ### EDIHS 共存验证
 
 Odyssey 4.5.0.2 搭配 EDChs、edworld v1.3.0 和 EDUI-Plus 0.3.15 实测，EDIHS 的 `inject_panel_buttons=false` 配合 `standalone_host_enabled=true`、`toggle_hotkey_vk=120` 可以同时使用 1 号面板 SEARCH 和 F9 独立窗口。此时 1 号和 4 号面板都没有 EDIHS 按钮。本机配置只有一个面板开关。测试时 EDDN 上报已关，其开关独立于界面配置。
@@ -102,26 +119,26 @@ Odyssey 4.5.0.2 搭配 EDChs、edworld v1.3.0 和 EDUI-Plus 0.3.15 实测，EDIH
 
 ## 多语言界面与只读观察
 
-在 [l10n](../l10n/) 维护七语文案。[build_localized_panels.py](../tools/build_localized_panels.py) 为每种语言构建导航和市场差分，回读时检查界面文本。手柄的前 13 个键输入字符，索引 13 到 17 分别执行空格、删除、换页、结果和返回。键盘和手柄的搜索文本保持可打印 ASCII。运行 [test_panel_locales.py](../tests/test_panel_locales.py) 检查所有回读脚本。
+在 [l10n](../l10n/) 维护七语文案，电台文案位于 [l10n/radio](../l10n/radio/)。[build_localized_panels.py](../tools/build_localized_panels.py) 生成导航和市场差分并自动调用 `build_radio_resource.py --all`，共生成 21 份差分。手柄的前 13 个键输入字符，索引 13 到 17 分别执行空格、删除、换页、结果和返回。键盘和手柄都使用英文搜索，字符限于可打印 ASCII。运行 [test_panel_locales.py](../tests/test_panel_locales.py) 检查导航和市场回读脚本。
 
-[locale.cpp](../src/localization/locale.cpp) 在首次处理目标面板时确定本次语言。手动设置优先，自动模式检查本次启动的 EDChs 成功记录、启动参数和 Journal 文件头。手动指定简中仍需要游戏提供中文字形。语言在同一次进程内固定，两个面板复用选择结果。
+[locale.cpp](../src/localization/locale.cpp) 在首次处理目标面板时确定本次语言。手动设置优先，自动模式检查本次启动的 EDChs 成功记录、启动参数和 Journal 文件头。手动指定简中仍需要游戏提供中文字形。语言在同一次进程内固定，三个面板复用选择结果。
 
 [EDUI-Probe](../src/probe/README.md) 可独立观察，也可在 edloader 清单用 `+EDUI-Probe.dll` 与玩家版一起使用。联合模式由玩家版发送摘要。开发工具单独构建，玩家包只附 EDUI-Plus.dll。
 
 ## 资源如何进入游戏
 
-1. [build_panel_resource.py](../tools/build_panel_resource.py) 和 `build_market_resource.py` 分别校验本机原始面板摘要。市场资源只接受经审阅的 Odyssey 4.5.0.1 CFX。两个补丁都对 AS3 源码锚点要求恰好命中一次。
+1. [build_panel_resource.py](../tools/build_panel_resource.py)、`build_market_resource.py` 和 `build_radio_resource.py` 分别校验本机原始面板摘要。市场资源只接受经审阅的 Odyssey 4.5.0.1 CFX。每处 AS3 源码锚点必须恰好命中一次。
 2. FFDec 导入修改后的脚本。构建器核对 DoABC 字节码块以外的标签，保留原版尾部数据和 CFX 版本，只压缩文件头之后的正文。重新解压回读后，在本地构建目录输出参考 CFX 和各自的差分头文件。只有二进制差分编入 DLL。
 3. [proxy.cpp](../src/plugin/proxy.cpp) 转发设备创建，[runtime.cpp](../src/runtime/runtime.cpp) 执行初始化。启用时，[scaleform_resource_patch.cpp](../src/scaleform/scaleform_resource_patch.cpp) 先校验客户端和公共接口，输入通信准备成功后才允许替换资源。任一入口初始化失败则撤回本次更改。
 4. `hook_find_resource` 先调用原函数，再匹配目标资源全名。通过对应资源的检查后，`replace_movie` 在内存中用本机原件重建修改后的面板，确认可写范围和容量后，放入游戏拥有的缓冲区并更新长度。原指针仍由游戏管理，已替换的内容可重复识别。若校验或重建失败，原界面保持不变。游戏磁盘文件不会被修改。
 
-产物使用静态链接的 libdeflate 在进程内重建资源，不向玩家附带完整 CFX。玩家安装时只需要 `EDUI-Plus.dll`，并须预先安装 edloader。差分仍源自本机游戏资源。DLL 仅不含完整面板的事实不等于自动获得发行游戏内容的许可，正式公开前须由仓库维护者决定许可及分发政策。
+产物使用静态链接的 libdeflate 在进程内重建资源，不向玩家附带完整 CFX。玩家安装时只需要 `EDUI-Plus.dll`，并须预先安装 edloader。差分仍源自本机游戏资源。差分打包本身不代表获得了游戏内容的分发许可。
 
 <a id="deployment"></a>
 
 ## 验证与部署
 
-在仓库根目录用 PowerShell 执行。先检查 [README 的构建依赖与命令](../README.md#build-and-checks)。本机可用以下设置补齐路径，作用域为当前 PowerShell 会话。
+在仓库根目录用 PowerShell 执行。先检查 [构建依赖与命令](build.md#build-and-checks)。本机可用以下设置补齐路径，作用域为当前 PowerShell 会话。
 
 ```powershell
 $gameDir = 'D:\SteamLibrary\steamapps\common\Elite Dangerous\Products\elite-dangerous-odyssey-64'
@@ -141,12 +158,19 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\build\stock.cfx', "$gameDir\Elite
 | 变更 | 通过条件 |
 | --- | --- |
 | AS3 或资源打包 | 先运行资源构建，看到 `Verified CFX`，再运行 [test_search.mjs](../tests/test_search.mjs)。测试从回读脚本提取部分回调，在模拟宿主中执行。增加功能时为相应分支增加断言 |
-| 生成可安装版本 | 按 README 构建 `EDUI-Plus` 和 `test_resource`。运行 [资源测试](../tests/test_resource.cpp) 检查版本与模拟资源替换，[打包测试](../tests/test_release.py) 确认仅包含 DLL，再运行 [加载测试](../tests/test_loader.py) 的启用、禁用和未安装 edloader 的模式。每条命令退出码均为 0 才部署 |
+| 4 号面板或音频 | 按[构建指南](build.md)运行[首页](../tests/test_radio_home.mjs)和[播放列表](../tests/test_radio_playlist.mjs)回读测试，再运行 `test_radio_history`、`test_radio_catalog`、`test_radio_audio` 和 `test_radio_player`。用 `test_localized_panels` 核对三个面板的七语重建结果 |
+| 生成可安装版本 | 按[构建指南](build.md)构建 `EDUI-Plus` 和 `test_resource`。运行 [资源测试](../tests/test_resource.cpp) 检查版本与模拟资源替换，[打包测试](../tests/test_release.py) 确认仅包含 DLL，再运行 [加载测试](../tests/test_loader.py) 的启用、禁用和未安装 edloader 的模式。每条命令退出码均为 0 才部署 |
 | 只改文档 | 核对相对链接、源码符号和命令所需工作目录。无需部署 |
 
-**安装与回退**。玩家安装和卸载步骤见 [README](../README.md#install-the-test-build)。构建测试时用隔离目录。部署实机版本前备份插件、清单和设置，关闭游戏。发布物只有 `EDUI-Plus.dll`，将它放入 `$loader\plugins`，清单添加 `EDUI-Plus.dll` 一行并保留其他模组顺序。旧版 EDUI+ 迁移时同步迁移 `config\edui.ini` 为 `config\EDUI-Plus.ini`，节名用 `[EDUI-Plus]`。切勿复制本机 CFX、捕获画面或备份进玩家包。重启后按下节核对日志。只需停用时可在配置中设 `enabled = 0`，重启后插件保留转发。
+**安装与回退**。玩家安装和卸载步骤见 [README](../README.md#installation)。构建测试时用隔离目录。部署实机版本前备份插件、清单和设置，关闭游戏。发布物只有 `EDUI-Plus.dll`，将它放入 `$loader\plugins`，清单添加 `EDUI-Plus.dll` 一行并保留其他模组顺序。旧版 EDUI+ 迁移时同步迁移 `config\edui.ini` 为 `config\EDUI-Plus.ini`，节名用 `[EDUI-Plus]`。切勿复制本机 CFX、捕获画面或备份进玩家包。重启后按下节核对日志。只需停用时可在配置中设 `enabled = 0`，重启后插件保留转发。
 
 **实机验收**。打开 1 号面板，确认 SEARCH 只出现一次，原筛选和地图仍可用。输入 `KALI 2` 和含 WASD 的文本，检查空格、退格、切页键与飞船快捷键。覆盖有结果、空结果、确认、取消、重开和切换标签。退出后确认快捷键恢复。用手柄双向移动焦点，改变 FOV 和宽高比再核对图标、DISTANCE 和列表对齐。记录实际测试过的组合。
+
+测试电台时，先确认打开 4 号面板播放列表不会自动播放。依次切换 GalNet、直播与本地音乐，核对焦点、音量、首页标题与进度、直播停止和本地暂停恢复。重新打开列表检查配置刷新，最后回到导航和市场复测搜索。
+
+本地音乐还要核对“从头播放”、四种模式、续播开关与重启后的定位。播放途中关闭面板，确认声音继续。随后正常退出游戏，确认无卡顿声，并检查同次日志中停止和解除静音的记录。
+
+选一处能听到游戏配乐的位置，播放电台或本地音乐，检查配乐是否消失、语音和飞船音效是否仍在。暂停本地音乐或停止电台，检查配乐是否恢复。日志 `Wwise background music mute flag confirmed` 只证明引擎的标志已经生效，还需听辨当前场景的声音是否归属背景音乐。
 
 <a id="troubleshooting"></a>
 
@@ -170,6 +194,7 @@ Get-Content -LiteralPath "$loader\logs\EDUI-Plus.log" -Tail 60
 | `no matching buffer length` 或 `buffer content mismatch` | 核对同名面板的其他模组和原始资源的长度、摘要。0.3.14 的笼统日志 `panel not ready or stock buffer mismatch` 无法单独确认原因 |
 | `local panel reconstruction failed` | 重新运行资源重建测试，确认差分、回读结果与压缩容量 |
 | `replaced CockpitExternalPanel:gfx` 但界面异常 | 已确认字节替换。回读面板检查子控件顺序、可见性、事件及皮肤入口，再用游戏截图和按键复现验证 |
+| `replaced CockpitInternalPanel2:gfx` 但电台无声 | 打开播放列表后查看 `radio: native panel requested a catalog refresh`，选中曲目后查看 `radio: playback request accepted`。后者只代表接收了请求，仍要检查音量、音源可用性和实际播放结果 |
 | SEARCH 有焦点，打字为空 | 查本次启动的 `open request reached`、`keyboard capture active`、`editor is polling`、`first foreground keyboard character received` 和 `first character returned`。`editor confirmed nonempty native text after filtering` 表示筛选已执行，皮肤文本与非空查询一致。日志只记录阶段和状态。 |
 | 有光标仍触发动作 | 分开记录焦点移动、面板切页和游戏全局动作。核对编辑通知是否成对、哪个按钮事件仍被分发，以及失焦后是否释放监听。离线测试无法证明全局输入路由 |
 
@@ -179,4 +204,4 @@ Get-Content -LiteralPath "$loader\logs\EDUI-Plus.log" -Tail 60
 
 在 Odyssey 4.5.0.0 的通信对象构造中，先按编号创建函数，再为它绑定名称。查看名称前的创建调用。名称后面的编号属于下一个方法。0.3.8 把 `GetGenericParam` 当成了 28，把 `SendEventToGame` 当成了 0。实际编号分别是 27 和 4。28 负责字体查询，0 负责 `HandleMessage`。旧测试手工填入插件自己定义的编号，无法发现错配。
 
-当前版本只在通信分发入口处理第 27 号方法中明确识别的 `EDUI-Plus.Search.*` 请求。其余请求交回原函数。先运行 `test_resource`，它会在只读映射中核对创建调用、名称、分支与返回值写法。然后用解析得到的编号、隐藏测试窗口和真实的 Windows 消息循环，检验 CapsLock 开关两种状态下单次 K 的读取和关闭后放行。测试替代了前台窗口查询，不会激活游戏。再用 `node tests/test_search.mjs` 核对回读脚本的单字符、筛选、退格、手柄与焦点行为。两项测试都不能代替实机确认。
+在已核对的版本中，通信分发入口只接管第 27 号方法中明确识别的 `EDUI-Plus.Search.*` 和 `EDUI-Plus.Radio.*` 请求。第 4 号方法中的退出确认事件用于停止自定义音频，事件仍按原样转发一次。其他请求交回原函数。先运行 `test_resource`，它会在只读映射中核对创建调用、名称、分支与返回值写法。然后用解析得到的编号、隐藏测试窗口和真实的 Windows 消息循环，检验 CapsLock 开关两种状态下单次 K 的读取和关闭后放行。测试替代了前台窗口查询，不会激活游戏。再用 `node tests/test_search.mjs` 核对回读脚本的单字符、筛选、退格、手柄与焦点行为。两项测试都不能代替实机确认。

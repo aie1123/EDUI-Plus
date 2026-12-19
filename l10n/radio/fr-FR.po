@@ -1,0 +1,130 @@
+# EDUI-Plus radio labels (fr-FR).
+msgid ""
+msgstr ""
+"Project-Id-Version: EDUI-Plus\n"
+"Language: fr_FR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. Source selector caption.
+msgctxt "source"
+msgid "SOURCE"
+msgstr "SOURCE"
+
+#. Original game audio source. Keep the GalNet brand.
+msgctxt "galnet"
+msgid "GalNet News"
+msgstr "Infos GalNet"
+
+#. Stations selected by the player.
+msgctxt "network"
+msgid "INTERNET RADIO"
+msgstr "RADIO EN LIGNE"
+
+#. Music files from local folders.
+msgctxt "local"
+msgid "LOCAL MUSIC"
+msgstr "MUSIQUE LOCALE"
+
+#. EDUI-Plus audio volume only.
+msgctxt "volume"
+msgid "VOLUME"
+msgstr "VOLUME"
+
+#. Live stream badge.
+msgctxt "live"
+msgid "LIVE"
+msgstr "EN DIRECT"
+
+#. Stop playback or cancel a connection.
+msgctxt "stop"
+msgid "STOP"
+msgstr "ARRÊTER"
+
+#. Waiting for a stream.
+msgctxt "connecting"
+msgid "CONNECTING"
+msgstr "CONNEXION"
+
+#. Try the last selection again.
+msgctxt "retry"
+msgid "RETRY"
+msgstr "RÉESSAYER"
+
+#. Empty station list. Keep the exact configuration filename.
+msgctxt "empty_network"
+msgid "Add stations to EDUI-Plus.ini"
+msgstr "Ajoutez des stations dans EDUI-Plus.ini"
+
+#. Empty local list. Keep MP3 and WAV.
+msgctxt "empty_local"
+msgid "No MP3 or WAV files in the music folder"
+msgstr "Aucun MP3 ou WAV dans le dossier de musique"
+
+#. The new selection failed. An older item might still be playing.
+msgctxt "failed"
+msgid "PLAYBACK FAILED"
+msgstr "ÉCHEC DE LECTURE"
+
+#. Local playback is paused.
+msgctxt "paused"
+msgid "PAUSED"
+msgstr "EN PAUSE"
+
+#. No playback.
+msgctxt "stopped"
+msgid "STOPPED"
+msgstr "ARRÊT"
+
+#. Audio is playing.
+msgctxt "playing"
+msgid "PLAYING"
+msgstr "EN LECTURE"
+
+#. Move list focus to the item currently playing.
+msgctxt "now"
+msgid "SHOW CURRENT ITEM"
+msgstr "VOIR LA LECTURE EN COURS"
+
+#. The radio cannot be used.
+msgctxt "unavailable"
+msgid "RADIO UNAVAILABLE"
+msgstr "RADIO INDISPONIBLE"
+
+msgctxt "restart"
+msgid "RESTART"
+msgstr "REJOUER"
+
+msgctxt "playback"
+msgid "PLAYBACK"
+msgstr "LECTURE"
+
+msgctxt "mode"
+msgid "MODE"
+msgstr "MODE"
+
+msgctxt "resume"
+msgid "RESUME LAST POSITION"
+msgstr "REPRENDRE LA LECTURE"
+
+msgctxt "sequential"
+msgid "IN ORDER"
+msgstr "EN ORDRE"
+
+msgctxt "shuffle"
+msgid "SHUFFLE"
+msgstr "ALÉATOIRE"
+
+msgctxt "repeat_all"
+msgid "REPEAT ALL"
+msgstr "BOUCLE LISTE"
+
+msgctxt "repeat_one"
+msgid "REPEAT ONE"
+msgstr "BOUCLE TITRE"
+
+#. Loading the list.
+msgctxt "loading"
+msgid "LOADING"
+msgstr "CHARGEMENT"

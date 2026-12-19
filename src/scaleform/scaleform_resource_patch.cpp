@@ -123,6 +123,18 @@ Bytes market_bytes;
 std::atomic_flag logged_market_lookup{}, logged_market_success{};
 std::atomic_uint logged_market_skips{};
 #endif
+namespace radio_delta {
+#include "locales/en-GB/radio/radio_delta.h"
+}
+static_assert(radio_delta::original_length > 8 && radio_delta::target_length > 8 &&
+              radio_delta::target_length < 8 * 1024 * 1024);
+constexpr PanelRecipe radio_recipe{
+    581675, "9f5742ce1c4e8ed517ae03429736d483464f294d0dca3dada165953efe4f299c",
+    radio_delta::original_length, radio_delta::target_length, radio_delta::target_sha256,
+    radio_delta::segments, radio_delta::literals};
+Bytes radio_bytes;
+std::atomic_flag logged_radio_lookup{}, logged_radio_success{};
+std::atomic_uint logged_radio_skips{};
 #include "panel_locales.h"
 
 bool unpack(std::span<const std::uint8_t> movie, Bytes &raw) {
@@ -274,6 +286,13 @@ resource_entry *__fastcall hook_find_resource(void *domain, cobra_string **name_
     return entry;
   }
 #endif
+  constexpr char radio_key[] = "CockpitInternalPanel2:gfx";
+  if (n == sizeof(radio_key) - 1 && _strnicmp(chars, radio_key, n) == 0) {
+    if (!logged_radio_lookup.test_and_set()) log_line(L"resource: CockpitInternalPanel2:gfx requested");
+    patch(radio_recipe, radio_bytes, logged_radio_success, logged_radio_skips, L"CockpitInternalPanel2:gfx",
+          L"resource: replaced CockpitInternalPanel2:gfx with native radio panel CFX");
+    return entry;
+  }
   constexpr char key[] = "CockpitExternalPanel:gfx";
   if (n == sizeof(key) - 1 && _strnicmp(chars, key, n) == 0) {
     if (!logged_lookup.test_and_set()) log_line(L"resource: CockpitExternalPanel:gfx requested");

@@ -2,6 +2,9 @@
 #include "scaleform/scaleform_resource_patch.h"
 #include "localization/locale.h"
 #include "probe/bridge.h"
+#ifdef EDUI_PLUS_RADIO
+#include "features/radio/bridge.h"
+#endif
 
 #include <windows.h>
 
@@ -98,10 +101,6 @@ std::wstring system_d3d11_path() {
     length = GetSystemDirectoryW(buffer.data(), static_cast<DWORD>(buffer.size()));
   }
   return join(std::wstring(buffer.data(), length), L"d3d11.dll");
-}
-
-std::wstring loaded_module_path(HMODULE module) {
-  return module_path(module);
 }
 
 std::string utf8(std::wstring_view text) {
@@ -211,8 +210,7 @@ void load_next_renderer() noexcept {
   state.next = loaded;
   state.next_create = create;
   state.next_create_swap = create_swap ? create_swap : state.system_create_swap;
-  std::wstring loaded_path = loaded_module_path(loaded);
-  log_line(L"chain: next renderer " + (loaded_path.empty() ? path : loaded_path));
+  log_line(L"chain: next renderer loaded");
 }
 
 BOOL CALLBACK initialize_once(PINIT_ONCE, PVOID, PVOID *) noexcept {
@@ -234,8 +232,7 @@ BOOL CALLBACK initialize_once(PINIT_ONCE, PVOID, PVOID *) noexcept {
     std::wstring log_path = join(state.log_dir, L"EDUI-Plus.log");
     state.log_file = CreateFileW(log_path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                  nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    log_line(L"EDUI-Plus " EDUI_PLUS_VERSION L": native Navigation search");
-    log_line(L"config: " + state.ini_path);
+    log_line(L"EDUI-Plus " EDUI_PLUS_VERSION L": native Navigation, Market search and cockpit radio");
     log_line(state.enabled ? L"config: enabled" : L"config: disabled, forwarding only");
 
     load_system_renderer();
@@ -246,6 +243,9 @@ BOOL CALLBACK initialize_once(PINIT_ONCE, PVOID, PVOID *) noexcept {
       log_line(L"compatibility mode: auto");
       if (probe::connect()) log_line(L"probe: optional observer connected");
       localization::configure(ini_value(L"language"), log_line);
+#ifdef EDUI_PLUS_RADIO
+      radio::bridge::configure(state.ini_path, log_line);
+#endif
       scaleform_resource_patch::initialize(log_line);
     }
   } catch (...) {

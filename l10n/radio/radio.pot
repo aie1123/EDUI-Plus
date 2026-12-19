@@ -1,0 +1,129 @@
+# EDUI-Plus radio labels.
+msgid ""
+msgstr ""
+"Project-Id-Version: EDUI-Plus\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. Source selector caption.
+msgctxt "source"
+msgid "SOURCE"
+msgstr ""
+
+#. Original game audio source. Keep the GalNet brand.
+msgctxt "galnet"
+msgid "GalNet News"
+msgstr ""
+
+#. Stations selected by the player.
+msgctxt "network"
+msgid "INTERNET RADIO"
+msgstr ""
+
+#. Music files from local folders.
+msgctxt "local"
+msgid "LOCAL MUSIC"
+msgstr ""
+
+#. EDUI-Plus audio volume only.
+msgctxt "volume"
+msgid "VOLUME"
+msgstr ""
+
+#. Live stream badge.
+msgctxt "live"
+msgid "LIVE"
+msgstr ""
+
+#. Stop playback or cancel a connection.
+msgctxt "stop"
+msgid "STOP"
+msgstr ""
+
+#. Waiting for a stream.
+msgctxt "connecting"
+msgid "CONNECTING"
+msgstr ""
+
+#. Try the last selection again.
+msgctxt "retry"
+msgid "RETRY"
+msgstr ""
+
+#. Empty station list. Keep the exact configuration filename.
+msgctxt "empty_network"
+msgid "Add stations to EDUI-Plus.ini"
+msgstr ""
+
+#. Empty local list. Keep MP3 and WAV.
+msgctxt "empty_local"
+msgid "No MP3 or WAV files in the music folder"
+msgstr ""
+
+#. The new selection failed. An older item might still be playing.
+msgctxt "failed"
+msgid "PLAYBACK FAILED"
+msgstr ""
+
+#. Local playback is paused.
+msgctxt "paused"
+msgid "PAUSED"
+msgstr ""
+
+#. No playback.
+msgctxt "stopped"
+msgid "STOPPED"
+msgstr ""
+
+#. Audio is playing.
+msgctxt "playing"
+msgid "PLAYING"
+msgstr ""
+
+#. Move list focus to the item currently playing.
+msgctxt "now"
+msgid "SHOW CURRENT ITEM"
+msgstr ""
+
+#. The radio cannot be used.
+msgctxt "unavailable"
+msgid "RADIO UNAVAILABLE"
+msgstr ""
+
+msgctxt "restart"
+msgid "RESTART"
+msgstr ""
+
+msgctxt "playback"
+msgid "PLAYBACK"
+msgstr ""
+
+msgctxt "mode"
+msgid "MODE"
+msgstr ""
+
+msgctxt "resume"
+msgid "RESUME LAST POSITION"
+msgstr ""
+
+msgctxt "sequential"
+msgid "IN ORDER"
+msgstr ""
+
+msgctxt "shuffle"
+msgid "SHUFFLE"
+msgstr ""
+
+msgctxt "repeat_all"
+msgid "REPEAT ALL"
+msgstr ""
+
+msgctxt "repeat_one"
+msgid "REPEAT ONE"
+msgstr ""
+
+#. Loading the list.
+msgctxt "loading"
+msgid "LOADING"
+msgstr ""

@@ -1,0 +1,130 @@
+# EDUI-Plus radio labels (ru-RU).
+msgid ""
+msgstr ""
+"Project-Id-Version: EDUI-Plus\n"
+"Language: ru_RU\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. Source selector caption.
+msgctxt "source"
+msgid "SOURCE"
+msgstr "ИСТОЧНИК"
+
+#. Original game audio source. Keep the GalNet brand.
+msgctxt "galnet"
+msgid "GalNet News"
+msgstr "Новости GalNet"
+
+#. Stations selected by the player.
+msgctxt "network"
+msgid "INTERNET RADIO"
+msgstr "ИНТЕРНЕТ-РАДИО"
+
+#. Music files from local folders.
+msgctxt "local"
+msgid "LOCAL MUSIC"
+msgstr "СВОЯ МУЗЫКА"
+
+#. EDUI-Plus audio volume only.
+msgctxt "volume"
+msgid "VOLUME"
+msgstr "ГРОМКОСТЬ"
+
+#. Live stream badge.
+msgctxt "live"
+msgid "LIVE"
+msgstr "В ЭФИРЕ"
+
+#. Stop playback or cancel a connection.
+msgctxt "stop"
+msgid "STOP"
+msgstr "СТОП"
+
+#. Waiting for a stream.
+msgctxt "connecting"
+msgid "CONNECTING"
+msgstr "ПОДКЛЮЧЕНИЕ"
+
+#. Try the last selection again.
+msgctxt "retry"
+msgid "RETRY"
+msgstr "ПОВТОРИТЬ"
+
+#. Empty station list. Keep the exact configuration filename.
+msgctxt "empty_network"
+msgid "Add stations to EDUI-Plus.ini"
+msgstr "Добавьте станции в EDUI-Plus.ini"
+
+#. Empty local list. Keep MP3 and WAV.
+msgctxt "empty_local"
+msgid "No MP3 or WAV files in the music folder"
+msgstr "В папке музыки нет файлов MP3 или WAV"
+
+#. The new selection failed. An older item might still be playing.
+msgctxt "failed"
+msgid "PLAYBACK FAILED"
+msgstr "ОШИБКА ВОСПРОИЗВЕДЕНИЯ"
+
+#. Local playback is paused.
+msgctxt "paused"
+msgid "PAUSED"
+msgstr "ПАУЗА"
+
+#. No playback.
+msgctxt "stopped"
+msgid "STOPPED"
+msgstr "ОСТАНОВЛЕНО"
+
+#. Audio is playing.
+msgctxt "playing"
+msgid "PLAYING"
+msgstr "ИГРАЕТ"
+
+#. Move list focus to the item currently playing.
+msgctxt "now"
+msgid "SHOW CURRENT ITEM"
+msgstr "ПОКАЗАТЬ ТЕКУЩЕЕ"
+
+#. The radio cannot be used.
+msgctxt "unavailable"
+msgid "RADIO UNAVAILABLE"
+msgstr "РАДИО НЕДОСТУПНО"
+
+msgctxt "restart"
+msgid "RESTART"
+msgstr "СНАЧАЛА"
+
+msgctxt "playback"
+msgid "PLAYBACK"
+msgstr "ВОСПРОИЗВЕДЕНИЕ"
+
+msgctxt "mode"
+msgid "MODE"
+msgstr "РЕЖИМ"
+
+msgctxt "resume"
+msgid "RESUME LAST POSITION"
+msgstr "ПРОДОЛЖАТЬ С МЕСТА"
+
+msgctxt "sequential"
+msgid "IN ORDER"
+msgstr "ПО ПОРЯДКУ"
+
+msgctxt "shuffle"
+msgid "SHUFFLE"
+msgstr "СЛУЧАЙНО"
+
+msgctxt "repeat_all"
+msgid "REPEAT ALL"
+msgstr "ПОВТОР ВСЕХ"
+
+msgctxt "repeat_one"
+msgid "REPEAT ONE"
+msgstr "ПОВТОР ТРЕКА"
+
+#. Loading the list.
+msgctxt "loading"
+msgid "LOADING"
+msgstr "ЗАГРУЗКА"

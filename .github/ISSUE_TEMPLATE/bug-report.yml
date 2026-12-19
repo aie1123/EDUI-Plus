@@ -1,17 +1,17 @@
 name: Player test report / 玩家测试反馈
-description: Report a reproducible issue with the EDUI-Plus test build / 提交 EDUI-Plus 实测问题
+description: Report an issue with search, radio or local music / 反馈搜索、电台或本地音乐问题
 title: "[Test report] "
 body:
   - type: markdown
     attributes:
       value: |
-        EDUI-Plus requires edloader. Do not attach full logs, Journals, dumps, screenshots with personal data, or game assets. Share only relevant sanitized log lines.
-        EDUI-Plus 必须配合 edloader 使用。请勿附带完整日志、Journal、崩溃转储、含个人信息的截图或游戏资源，只分享清理过的相关日志行。
+        EDUI-Plus requires edloader. Share only relevant sanitized log lines. Keep personal settings, playback history, stream URLs, full logs, Journals, dumps and game files private.
+        EDUI-Plus 必须配合 edloader 使用。请仅分享已脱敏的相关日志行。不要上传个人设置、播放历史、直播地址、完整日志、Journal、崩溃转储或游戏文件。
   - type: input
     id: version
     attributes:
       label: EDUI-Plus version / 插件版本
-      placeholder: 0.3.16
+      placeholder: 0.4.0
     validations:
       required: true
   - type: input
@@ -51,6 +51,12 @@ body:
     attributes:
       label: Other UI or graphics plugins / 其他 UI 或画面插件
       placeholder: edworld, ED-UP, EDBF, ReShade, or none
+  - type: textarea
+    id: playback
+    attributes:
+      label: Audio issues only / 仅音频问题
+      description: Include the source type, playback mode and whether game music returns after stopping. Omit private paths and URLs.
+      placeholder: Local MP3, shuffle, resume off / 本地 MP3、随机播放、关闭续播
   - type: textarea
     id: steps
     attributes:

@@ -30,3 +30,6 @@ verified.as
 __pycache__/
 *.pyc
 EDUI-Plus.ini
+EDUI-Plus.ini.*.tmp
+*.radio-history.ini
+*.radio-history.ini.tmp.*

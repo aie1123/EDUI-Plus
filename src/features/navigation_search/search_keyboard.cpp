@@ -2,6 +2,9 @@
 #include "probe/bridge.h"
 #ifndef EDUI_PROBE_ONLY
 #include "features/market_search/market_aliases.h"
+#ifdef EDUI_PLUS_RADIO
+#include "features/radio/bridge.h"
+#endif
 #endif
 
 #include <MinHook.h>
@@ -247,12 +250,25 @@ char const *first_string_argument(GfxCall const *call) noexcept {
 }
 
 #ifndef EDUI_PROBE_ONLY
-bool search_request(void *owner, GfxCall const *call) noexcept {
+bool parameter_request(void *owner, GfxCall const *call) noexcept {
   if (!call || call->method != get_parameter_method || call->argument_count != 1) return false;
+  auto const *name = first_string_argument(call);
+  if (!name) return false;
+#ifdef EDUI_PLUS_RADIO
+  constexpr char radio_prefix[] = "EDUI-Plus.Radio.";
+  if (std::strncmp(name, radio_prefix, sizeof(radio_prefix) - 1) == 0) {
+    // Verify the numeric return slot before performing any operation.
+    if (!call->result || call->result->type > 5) return false;
+    auto op = name + sizeof(radio_prefix) - 1;
+    const auto length = strnlen_s(op, 48);
+    double result{};
+    if (length == 48 || !radio::bridge::request({op, length}, result)) return false;
+    return set_number(*call->result, result);
+  }
+#endif
   if (log_line && !logged_parameter_call.test_and_set())
     log_line(L"search: GetGenericParam reached the communication dispatcher");
-  auto const *name = first_string_argument(call);
-  if (!name || std::strncmp(name, "EDUI-Plus.Search.", sizeof("EDUI-Plus.Search.") - 1) != 0) return false;
+  if (std::strncmp(name, "EDUI-Plus.Search.", sizeof("EDUI-Plus.Search.") - 1) != 0) return false;
 
   const bool open = std::strcmp(name, "EDUI-Plus.Search.Open") == 0;
   if (open && log_line) log_line(L"search: keyboard session open request reached the DLL");
@@ -306,9 +322,17 @@ bool search_request(void *owner, GfxCall const *call) noexcept {
 
 void __fastcall communication_dispatch(void *owner, GfxCall const *call) noexcept {
   // Only the reviewed SendEventToGame method carries names of UI actions.
-  if (probe::active() && call && call->method == 4) probe::event(first_string_argument(call));
+  if (call && call->method == 4) {
+    const auto *event = first_string_argument(call);
+    if (probe::active()) probe::event(event);
+#if defined(EDUI_PLUS_RADIO) && !defined(EDUI_PROBE_ONLY)
+    if (event && (!std::strcmp(event, "Confirmed Quit Game") ||
+                  !std::strcmp(event, "Confirmed Quit To Main Menu")))
+      radio::bridge::stop_for_exit();
+#endif
+  }
 #ifndef EDUI_PROBE_ONLY
-  if (search_request(owner, call)) return;
+  if (parameter_request(owner, call)) return;
 #endif
   original_communication_dispatch(owner, call);
 }
@@ -345,6 +369,9 @@ void shutdown() noexcept {
   if (installed_dispatcher && MH_RemoveHook(installed_dispatcher) == MH_OK)
     installed_dispatcher = nullptr;
 #ifndef EDUI_PROBE_ONLY
+#ifdef EDUI_PLUS_RADIO
+  radio::bridge::shutdown();
+#endif
   std::lock_guard guard(input_mutex);
   clear_session();
   if (message_hook) UnhookWindowsHookEx(message_hook);

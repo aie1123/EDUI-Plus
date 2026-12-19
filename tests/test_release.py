@@ -13,6 +13,7 @@ build = root / "build"
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--stage", type=Path, default=build / "release")
 parser.add_argument("--market-stock", type=Path)
+parser.add_argument("--radio-stock", type=Path, default=build / "references/radio-stock/stock.cfx")
 args = parser.parse_args()
 stage = args.stage
 name = "EDUI-Plus.dll"
@@ -31,15 +32,16 @@ for notice in (root / "third_party/minhook/LICENSE.txt", build / "windows-releas
     text = notice.read_bytes()
     if not text or text not in dll:
         raise SystemExit(f"Missing embedded notice: {notice.name}")
-panels = [build / "stock.cfx"]
+panels = [build / "stock.cfx", args.radio_stock]
 if args.market_stock:
     panels.append(args.market_stock)
 for tag in LOCALES:
     directory = build / "native-package"
     if tag != "en-GB":
         directory /= tag
-    for panel in ("cockpit", "market"):
-        movie = directory / f"EDUI-Plus_{panel}.cfx"
+    for panel in ("cockpit", "market", "radio"):
+        movie = (build / "native-package/locales" / tag / "radio/_radio.cfx" if panel == "radio"
+                 else directory / f"EDUI-Plus_{panel}.cfx")
         panels.append(movie)
         packed = movie.read_bytes()
         target_hash = sha256(packed[:8] + zlib.decompress(packed[8:])).hexdigest()

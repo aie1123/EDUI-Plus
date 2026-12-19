@@ -1,16 +1,29 @@
-# Translating the native search controls
+# Translating EDUI-Plus
 
-The English text lives in [edui-plus.pot](edui-plus.pot). The six UTF-8 PO files translate the labels, input hints and controller actions. These strings leave the game's own translations unchanged. Players enter English search terms in every language, including numbers, spaces and punctuation.
+The plugin ships seven interface languages. English comes from the templates. Each template has six matching UTF-8 PO files for French, German, Russian, Spanish (Spain), Portuguese (Brazil) and Simplified Chinese.
 
-1. Edit the `msgstr` values in your language's PO file. Keep each `msgctxt` key and English `msgid` intact. Use the comments above each entry to distinguish deleting a character from clearing the search.
-2. Use compact uppercase labels where appropriate. Tell players to type English names in both input hints. The supported text includes letters, spaces, periods and parentheses. Keep the text in NFC form. Remove a `fuzzy` flag once you have reviewed the translation.
-3. Run the following commands from the repository root. These checks need only Python 3.13.
+| Controls | English source | Translated files | Labels per language |
+| --- | --- | --- | --- |
+| Navigation and market search | [edui-plus.pot](edui-plus.pot) | `l10n/<locale>.po` | 9 |
+| Panel 4 HOME and PLAYLIST | [radio.pot](radio/radio.pot) | `l10n/radio/<locale>.po` | 26 |
+
+## Editing a translation
+
+1. Edit `msgstr`. Preserve `msgctxt`, the English `msgid` and the language header. Use NFC text without leading or trailing spaces. Remove `fuzzy` after reviewing each translation.
+2. Keep button labels compact. Translated search prompts should tell players to type English terms. Input stays printable ASCII in every language. Keep the distinction between clearing a query and deleting one character.
+3. In radio labels preserve `GalNet`, `EDUI-Plus.ini`, `MP3` and `WAV` where required. Distinguish restarting the current track from resuming a saved position. Check [the width and literal rules](../tools/radio_text.py) for each context. The plugin displays station names and filenames as supplied.
+
+## Verification
+
+Run from the repository root with Python 3.13. The catalog checks do not need game files.
 
 ```powershell
 py -3.13 -B tools/localization.py
 py -3.13 -B tests/test_localization.py
+py -3.13 -B tools/radio_text.py
+py -3.13 -B tests/test_radio_text.py
 ```
 
-The release checks require all nine translations per language. Draft builds can use `load_catalog(locale, strict=False)` to preview translations with English fallback for missing, outdated or fuzzy entries.
+Release builds require all 35 labels in each language. Follow the [build guide](../docs/build.md#build-and-checks) to regenerate all three panels in seven languages and test the exported scripts. Keep game assets and generated exports local.
 
-Maintainers should follow the [build instructions](../README.md#build-and-checks) to rebuild both panels. Width estimates in Python cannot verify in-game fonts or clipping. Check the cockpit button, market button and controller row in game. Keep the game assets and generated exports local.
+Check the Navigation and market buttons, controller row, source names, RESTART, playback mode and resume checkbox in game. Width checks alone cannot verify game fonts or clipping. Simplified Chinese requires compatible game fonts.

@@ -10,6 +10,7 @@
 | [scaleform](scaleform/) | Game version checks, Scaleform resource lookup, and in-memory panel reconstruction |
 | [features/navigation_search](features/navigation_search/) | Navigation search, keyboard input, controller support, and focus management |
 | [features/market_search](features/market_search/) | BUY and SELL list filtering, search controls, and English aliases for localized commodities |
+| [features/radio](features/radio/) | Panel 4 playlist, Home player, station and file catalog, and Windows audio playback |
 
 ## Where to change Navigation search
 
@@ -17,10 +18,24 @@
 - **Search behavior** lives in [search_panel.as.inc](features/navigation_search/search_panel.as.inc). The ActionScript handles opening and closing the field, text editing, name matching, the controller character row, and focus.
 - **Windows input** lives in [search_keyboard.cpp](features/navigation_search/search_keyboard.cpp). The native code and ActionScript communicate through the `EDUI-Plus.Search.*` requests. Keep the request names in sync.
 
-## How the DLL loads the panel
+## Where to change market search
+
+- [patch_market.py](../tools/patch_market.py) registers the control below FILTERS. [market_search.as.inc](features/market_search/market_search.as.inc) manages the editor and [market_list.as.inc](features/market_search/market_list.as.inc) filters BUY or SELL rows without changing their IDs.
+- [market_aliases.cpp](features/market_search/market_aliases.cpp) reads local commodity pairs for English queries on translated lists. Keep matching scoped to rows the game supplies.
+
+## Panel 4 radio and music
+
+- [radio_playlist.as.inc](features/radio/radio_playlist.as.inc) adds source, volume and track controls to `AudioPanel`. [radio_home.as.inc](features/radio/radio_home.as.inc) routes the existing `AudioPlayer` controls to active custom audio. Both retain GalNet events.
+- [history.cpp](features/radio/history.cpp) stores the last 20 custom media identifiers and local positions beside the INI. The worker matches those identifiers to the current catalog before restoring focus. A fresh session always starts silent.
+- [bridge.cpp](features/radio/bridge.cpp) handles `EDUI-Plus.Radio.*` requests. [catalog.cpp](features/radio/catalog.cpp) reads the [optional UTF-8 configuration](../README.md#panel-4-radio-and-music) and scans local folders. [player.cpp](features/radio/player.cpp) coordinates catalog refresh and playback. [audio.cpp](features/radio/audio.cpp) runs Windows Media Foundation playback on a worker thread. Media paths and URLs stay out of the UI and diagnostics.
+- [game_music.cpp](features/radio/game_music.cpp) uses the host's optional Wwise exports to mute background music during audible playback. The worker restores only its own mute. [test_radio_audio.cpp](../tests/test_radio_audio.cpp) provides matching test exports. Confirm actual music routing in the game.
+- [session_journal.h](runtime/session_journal.h) locates the current session for language detection and [shutdown_watch.h](features/radio/shutdown_watch.h). The catalog worker checks for a new final `Shutdown` record while playback is active or pending. A confirmed menu quit can also stop playback through the shared dispatcher. Both paths cancel retries and automatic advancement. Closing a tab leaves playback running.
+- [build_radio_resource.py](../tools/build_radio_resource.py) patches both classes in `CockpitInternalPanel2:gfx` and verifies them after recompilation. Edit [radio translations](../l10n/radio/) and run [build_localized_panels.py](../tools/build_localized_panels.py) to regenerate all seven languages.
+
+## How the DLL loads the panels
 
 1. [proxy.cpp](plugin/proxy.cpp) forwards device creation through [runtime.cpp](runtime/runtime.cpp), which reads edloader settings and initializes the enabled plugin once.
 2. [scaleform_resource_patch.cpp](scaleform/scaleform_resource_patch.cpp) checks the game executable and sets up resource lookup and keyboard input.
-3. When the game requests the cockpit panel, the plugin verifies the original bytes, applies the compiled delta in memory, and checks the result before updating the panel. The game creates the controls and handles layout.
+3. On each target resource request, the plugin verifies the original bytes, applies the selected language's delta in memory and checks the result before updating that panel. A mismatch leaves that panel intact. The game creates the controls and handles layout.
 
-Follow the [build and test steps](../README.md#build-and-checks) after moving files. Keep [CMake sources](../CMakeLists.txt) and the [resource test](../tests/test_resource.cpp) aligned. Rebuild all locale deltas after panel or translation edits. The controller uses button indices for actions in every language. Search text stays printable ASCII.
+Follow the [build and test steps](../docs/build.md#build-and-checks) after moving files. Keep [CMake sources](../CMakeLists.txt) and the [resource test](../tests/test_resource.cpp) aligned. Rebuild all locale deltas after panel or translation edits. The controller uses button indices for actions in every language. Search text stays printable ASCII.

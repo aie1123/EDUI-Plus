@@ -1,6 +1,7 @@
 // Standalone fixture. Never run game code. Use the real panel bytes in private heap storage.
 #include "scaleform/scaleform_resource_patch.cpp"
 #include "features/navigation_search/search_keyboard.cpp"
+#include "features/radio/catalog.h"
 #include "compatibility/game_builds.h"
 #include <filesystem>
 #include <fstream>
@@ -90,6 +91,145 @@ unsigned forwarded{};
 HWND fixture_window{};
 HWND WINAPI private_foreground() { return fixture_window; }
 void __fastcall count_forward(void *, kb::GfxCall const *) { ++forwarded; }
+
+#ifdef EDUI_PLUS_RADIO
+void test_radio_bridge() {
+  namespace radio = edui_plus::radio::bridge;
+  auto dir = fs::temp_directory_path() / ("EDUI-Plus-bridge-" + std::to_string(GetCurrentProcessId()));
+  CHECK(fs::create_directory(dir));
+  const auto ini = dir / "EDUI-Plus.ini";
+  auto path = dir.u8string();
+  std::ofstream(ini, std::ios::binary)
+      << "[Radio]\ndefault_source=local\nvolume=0\ninclude_default_stations=0\n"
+         "[Radio.Station.1]\nname=ABC Private\nurl=https://example.invalid/stream\n"
+         "[Radio.Folder.1]\npath=" << reinterpret_cast<char const *>(path.c_str()) << '\n';
+  static std::atomic<unsigned> logs{};
+  static std::atomic<bool> unexpected_log{};
+  radio::configure(ini.native(), [](std::wstring_view line) noexcept {
+    ++logs;
+    if (line != L"radio: native panel requested a catalog refresh") unexpected_log = true;
+  });
+  auto const saved_method = kb::get_parameter_method;
+  auto const saved_dispatch = kb::original_communication_dispatch;
+  kb::get_parameter_method = 27;
+  kb::original_communication_dispatch = count_forward;
+  int owner{};
+  kb::GfxValue arg{}, result{};
+  char const *key = "EDUI-Plus.Radio.Refresh";
+  arg.type = 0x46;
+  arg.managed_string = &key;
+  kb::GfxCall call{&result, nullptr, nullptr, nullptr, &arg, 1, 0, kb::get_parameter_method};
+  auto passthrough = [&] {
+    const auto before = forwarded;
+    const auto type = result.type;
+    result.number = 42;
+    kb::communication_dispatch(&owner, &call);
+    CHECK(forwarded == before + 1 && result.type == type && result.number == 42 && !logs);
+  };
+  call.method = 4;
+  passthrough();
+  call.method = kb::get_parameter_method;
+  call.argument_count = 2;
+  passthrough();
+  call.argument_count = 1;
+  call.result = nullptr;
+  passthrough();
+  call.result = &result;
+  result.type = 0x46;
+  passthrough();
+  result.type = 0;
+  arg.type = 5;
+  passthrough();
+  arg.type = 0x46;
+  for (auto name : {"EDUI-Plus.Radio", "EDUI-Plus.Radio.", "EDUI-Plus.Radio.Unknown",
+                    "EDUI-Plus.Radio.Open", "EDUI-Plus.Search.Refresh", "EDUI-Plus.radio.Refresh",
+                    "EDUI-Plus.Radio.Play.bad", "EDUI-Plus.Radio.RefreshExtra",
+                    "EDUI-Plus.Radio.Play.222222222222222222222222222222222222222222222222"}) {
+    key = name;
+    passthrough();
+  }
+  const auto before = forwarded;
+  auto request = [&](char const *name) {
+    key = name;
+    result = {};
+    kb::communication_dispatch(&owner, &call);
+    CHECK(result.type == 5 && forwarded == before);
+    return result.number;
+  };
+  CHECK(request("EDUI-Plus.Search.PanelVersion") == 1);
+  CHECK(request("EDUI-Plus.Radio.Version") == 1);
+  CHECK(request("EDUI-Plus.Radio.Revision") == 0 && !logs);
+  CHECK(request("EDUI-Plus.Radio.Refresh") == 1);
+  const auto deadline = GetTickCount64() + 5000;
+  while (request("EDUI-Plus.Radio.Loading")) {
+    CHECK(GetTickCount64() < deadline);
+    Sleep(5);
+  }
+  CHECK(request("EDUI-Plus.Radio.Default") == 2 && request("EDUI-Plus.Radio.Revision") == 1);
+  CHECK(request("EDUI-Plus.Radio.Count.1") == 1 && request("EDUI-Plus.Radio.Count.2") == 0);
+  CHECK(request("EDUI-Plus.Radio.Last.1") == -1 && request("EDUI-Plus.Radio.Last.2") == -1);
+  CHECK(request("EDUI-Plus.Radio.Browse.0") && request("EDUI-Plus.Radio.Browse.1"));
+  CHECK(request("EDUI-Plus.Radio.Title.1.0.0") == 0x004300420041ULL);
+  CHECK(!request("EDUI-Plus.Radio.State") && !request("EDUI-Plus.Radio.Failed"));
+  CHECK(request("EDUI-Plus.Radio.VolumeUp") && request("EDUI-Plus.Radio.Volume") == 5);
+  CHECK(request("EDUI-Plus.Radio.Stop") && !kb::editing_owner && !kb::message_hook);
+  CHECK(!request("EDUI-Plus.Radio.Restart") && request("EDUI-Plus.Radio.ResumeLocal") == 1);
+  CHECK(request("EDUI-Plus.Radio.ToggleResume") && !request("EDUI-Plus.Radio.ResumeLocal"));
+  CHECK(request("EDUI-Plus.Radio.NextMode") && request("EDUI-Plus.Radio.LocalMode") == 1);
+  CHECK(logs == 1 && !unexpected_log);
+  // Start a silent local track and deliver the menu action through the real
+  // communication dispatcher. The original game must still receive it once.
+  const auto wav = dir / "A.wav";
+  {
+    std::ofstream file(wav, std::ios::binary);
+    auto word = [&](unsigned n, int bytes = 4) {
+      for (int k = 0; k < bytes; ++k) file.put(static_cast<char>(n >> (k*8)));
+    };
+    constexpr auto length = 44100 * 2 * 10;
+    file << "RIFF"; word(length + 36); file << "WAVEfmt "; word(16);
+    word(1,2); word(1,2); word(44100); word(88200); word(2,2); word(16,2);
+    file << "data"; word(length); file << std::string(length, '\0');
+    CHECK(file.good());
+  }
+  auto read = [&](char const *op) {
+    double value{};
+    CHECK(radio::request(op, value));
+    return value;
+  };
+  auto send = [&](char const *name) {
+    auto old = forwarded;
+    key = name;
+    call.method = 4;
+    kb::communication_dispatch(&owner, &call);
+    CHECK(forwarded == old + 1);
+  };
+  CHECK(read("Refresh"));
+  auto until = GetTickCount64() + 5000;
+  while (read("Loading")) { CHECK(GetTickCount64() < until); Sleep(5); }
+  CHECK(read("Play.2.0"));
+  while (read("State") != 1) { CHECK(GetTickCount64() < until); Sleep(5); }
+  send("ExitOptions");
+  send("Confirmed Quit To Game");
+  send("Confirmed Quit Game Cancelled");
+  CHECK(read("State") == 1);
+  send("Confirmed Quit Game");
+  CHECK(read("State") == 0 && !read("Source"));
+  CHECK(read("Play.2.0"));
+  send("Confirmed Quit To Main Menu");
+  CHECK(!read("State") && !read("Source"));
+  radio::shutdown();
+  CHECK(fs::remove(wav));
+  fs::remove(dir / "EDUI-Plus.radio-history.ini");
+  edui_plus::radio::Catalog restored;
+  CHECK(edui_plus::radio::refresh_catalog(ini, restored));
+  CHECK(restored.default_source == edui_plus::radio::Source::network && restored.volume == 5);
+  kb::get_parameter_method = saved_method;
+  kb::original_communication_dispatch = saved_dispatch;
+  forwarded = 0;
+  CHECK(fs::remove(ini) && fs::remove(dir));
+  std::cout << "PASS radio bridge, numeric guards, forwarding, settings, quit cancellation, active and pending stop\n";
+}
+#endif
 
 // Exercise the actual thread hook and Windows message pump on an invisible private
 // window. Only the foreground lookup is substituted. Never focus or type in the game.
@@ -384,6 +524,10 @@ int check_offline(wchar_t const *path) {
 
 int wmain(int argc, wchar_t **argv) try {
   if (argc == 3 && std::wstring_view(argv[1]) == L"--check-compatibility") return check_offline(argv[2]);
+#ifdef EDUI_PLUS_RADIO
+  test_radio_bridge();
+  if (argc == 2 && std::wstring_view(argv[1]) == L"--radio-bridge") return 0;
+#endif
   test_market_aliases();
   if (argc == 2 && std::wstring_view(argv[1]) == L"--local-market") {
     const auto rows = edui_plus::market_search::refresh();
@@ -394,7 +538,7 @@ int wmain(int argc, wchar_t **argv) try {
     return 0;
   }
 #ifdef EDUI_PLUS_MARKET_RESOURCE
-  CHECK(argc == 6);
+  CHECK(argc == 6 || argc == 8);
 #else
   CHECK(argc == 4);
 #endif
@@ -518,6 +662,35 @@ int wmain(int argc, wchar_t **argv) try {
   CHECK(cfx_bytes == cockpit_cache);
   std::cout << "PASS market reconstruction: " << movie.count << " bytes packed, "
             << actual_market.size() << " bytes match FFDec output\n";
+  if (argc == 8) {
+    std::ifstream input(fs::path(argv[6]), std::ios::binary);
+    std::ifstream rebuilt(fs::path(argv[7]), std::ios::binary);
+    CHECK(input && rebuilt);
+    const Bytes stock_radio(std::istreambuf_iterator<char>{input}, {});
+    const Bytes verified(std::istreambuf_iterator<char>{rebuilt}, {});
+    CHECK(stock_radio.size() == radio_recipe.stock_size);
+    auto working = stock_radio;
+    const auto market_cache = market_bytes;
+    movie = {working.data(), static_cast<DWORD>(working.size())};
+    CHECK(call(nullptr, &name, 42) == &fixture && working == stock_radio);
+    constexpr char radio_name[] = "CockpitInternalPanel2:gfx";
+    name->length = sizeof(radio_name) - 1;
+    std::memcpy(str + offsetof(cobra_string, characters), radio_name, sizeof(radio_name));
+    working[400] ^= 1;
+    CHECK(call(nullptr, &name, 42) == &fixture && radio_bytes.empty() && movie.count == stock_radio.size());
+    working[400] ^= 1;
+    CHECK(working == stock_radio);
+    CHECK(call(nullptr, &name, 42) == &fixture && movie.count == radio_bytes.size());
+    CHECK(movie.count <= stock_radio.size() && movie.bytes == working.data());
+    Bytes expected_radio(radio_recipe.target_length), actual_radio(radio_recipe.target_length);
+    CHECK(unpack(verified, expected_radio));
+    CHECK(unpack(std::span(working).first(movie.count), actual_radio) && actual_radio == expected_radio);
+    CHECK(std::equal(working.begin()+movie.count, working.end(), stock_radio.begin()+movie.count));
+    CHECK(replace_movie(&fixture, radio_recipe, radio_bytes) == result::current);
+    CHECK(market_cache == market_bytes && cockpit_cache == cfx_bytes);
+    std::cout << "PASS radio reconstruction: " << movie.count << " bytes packed, "
+              << actual_radio.size() << " bytes match FFDec output\n";
+  }
 #endif
   CHECK(MH_DisableHook(target) == MH_OK && MH_Uninitialize() == MH_OK);
   test_dispatch_delivery();
