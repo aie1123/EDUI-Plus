@@ -67,7 +67,7 @@ int main() try {
   Catalog list;
   CHECK(refresh_catalog(ini, list) && !fs::exists(ini));
   CHECK(list.default_source == Source::network && list.volume == 35);
-  CHECK(list.local_mode == LocalMode::sequential && list.resume_local);
+  CHECK(list.local_mode == LocalMode::sequential && list.resume_local && !list.play_on_foot);
   const std::vector<Item> presets{
       {L"Radio Sidewinder", L"https://radiosidewinder.out.airtime.pro/radiosidewinder_a", {}},
       {L"Hutton Orbital Radio", L"https://quincy.torontocast.com/hutton", {}},
@@ -110,6 +110,10 @@ int main() try {
   CHECK(refresh_catalog(ini, list) && list.local_mode == LocalMode::repeat_all && !list.resume_local);
   CHECK(save_preferences(ini, {}, {}, LocalMode::repeat_one));
   CHECK(refresh_catalog(ini, list) && list.local_mode == LocalMode::repeat_one && !list.resume_local);
+  CHECK(save_preferences(ini, {}, {}, {}, {}, true));
+  CHECK(refresh_catalog(ini, list) && list.play_on_foot && !list.resume_local);
+  CHECK(save_preferences(ini, {}, {}, {}, {}, false));
+  CHECK(refresh_catalog(ini, list) && !list.play_on_foot && !list.resume_local);
   write("[Radio]\ninclude_default_stations = 0\n");
   CHECK(refresh_catalog(ini, list) && list.stations.empty());
   CHECK(save_preferences(ini, 25, {}) && refresh_catalog(ini, list) && list.stations.empty());
@@ -135,6 +139,7 @@ int main() try {
   for (auto bad : {"[Radio]\nvolume=-1", "[Radio]\nvolume=101", "[Radio]\ndefault_source=ftp",
                    "[Radio]\ninclude_default_stations=2", "[Radio]\ninclude_default_stations=bad",
                    "[Radio]\nlocal_mode=garbage", "[Radio]\nresume_local=2",
+                   "[Radio]\nplay_on_foot=2", "[Radio]\nplay_on_foot=0\nplay_on_foot=1",
                    "[Radio.Station.2]\nname=x", "[Radio.Station.3]\nname=x\nurl=http://example.invalid",
                    "[Radio.Station.3]\nname=x\nurl=https://user@example.invalid",
                    "[Radio.Station.0]\nurl=https://example.invalid\nname=zero", "[Radio]\nx=\xff",

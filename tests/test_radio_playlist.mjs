@@ -37,9 +37,26 @@ for (const id of ["radioVolumeCaption","radioModeCaption"]) {
 for (const id of ["radioMinus","radioPlus","radioResume"]) {
   assert(tag(id).includes('width="36"'));
 }
-assert(tag("radioMode").includes('icon="ArrowRight"'));
-assert(tag("radioPlaybackHeading").includes('height="28"'));
+const modeIcons = ["InOrder", "Shuffle", "RepeatAll", "RepeatOne"].map(name => "eduiplus.radio." + name + "Icon");
+assert(tag("radioMode").includes('icon="' + modeIcons[0] + '"'));
+const modeStyle = src.match(/setStyles\("radioModeBtn",([^)]+)\)/)?.[1].replace(/\s/g, "");
+assert(modeStyle.includes('"layoutOrder",ButtonLayoutOrder.LABEL_FIRST'));
+assert(modeStyle.includes('"iconWidth",36,"iconHeight","100%","iconPaddingLeft",6,"iconPaddingRight",6'));
+assert(tag("radioPlaybackHeading").includes('height="24"'));
+assert(tag("radioOnFoot").startsWith("<CheckBox "));
 assert.equal(src.match(/<HRule width="100%" style.fillAlpha="0.33"/g)?.length, 2);
+// Native Box navigation skips invisible and non-focusable siblings. A heading
+// HBox can consume a step even though its label has no focus highlight.
+const sources = src.slice(src.indexOf(tag("radioSources")), src.indexOf(tag("radioLocalOptions")));
+const stops = [...sources.matchAll(/<HBox\b[^>]*>[\s\S]*?<\/HBox>|<(?:Button|Spacer)\b[^>]*\/>/g)]
+  .map(([row]) => row.slice(0, row.indexOf(">") + 1))
+  .filter(row => !row.includes('focusable="false"'))
+  .map(row => row.match(/ id="(\w+)"/)?.[1] ?? row.split(" ")[0]);
+assert.deepEqual(stops, ["radioNews", "radioWeb", "radioFiles", "radioVolume"],
+  "Down from Restart must enter GalNet directly and Down from Local Music must enter volume directly");
+assert(tag("radioActionGap").includes('focusable="false"'));
+assert(!tag("radioMinus").includes('focusable="false"'));
+assert(!tag("radioPlus").includes('focusable="false"'));
 const ButtonEvent = {SELECT: "select", TOGGLE: "toggle"}, Event = {ENTER_FRAME: "frame", SELECT: "select"};
 const ButtonInputEvent = {BUTTON_DOWN: "down"}, InputButton = {CANCEL: "cancel"};
 const InvalidationType = {DATA: 1}, TimeDisplayUtil = {GetTimeLeftString: value => "time " + value};
@@ -50,6 +67,7 @@ const AudioPlayerData = {
 const invalidate = () => {}, int = n => n | 0, uint = n => n >>> 0;
 const inherited = {handleInput: () => false};
 class Button {
+  focusedOn = {add: fn => {this.onFocus = fn;}};
   constructor(data = {}) {this.data = data;}
   get label() {return this.data.label;}
   set label(value) {this.data.label = value;}
@@ -96,7 +114,7 @@ const cancel = {buttonID: InputButton.CANCEL, type: ButtonInputEvent.BUTTON_DOWN
 function setup(overrides = {}) {
   const status = {Version: 1, Loading: 0, Default: 1, Revision: 5, State: 0, Source: 0, Index: -1,
     Failed: 0, Volume: 35, Remaining: 12, Duration: 48, "Count.1": 1000, "Count.2": 3,
-    "Last.1": -1, "Last.2": -1, LocalMode: 0, ResumeLocal: 1, ...overrides};
+    "Last.1": -1, "Last.2": -1, LocalMode: 0, ResumeLocal: 1, PlayOnFoot: 0, ...overrides};
   const calls = [], actions = [];
   let clock = 0;
   const getTimer = () => clock;
@@ -109,6 +127,7 @@ function setup(overrides = {}) {
   for (const [, id] of src.matchAll(/ id="(\w+)"/g)) panel[id] ??= new Button();
   panel.clearBtn.label = "native clear";
   if (panel.radioResume) panel.radioResume.toggleable = true;
+  panel.radioOnFoot.toggleable = true;
   panel.radioAutoRow.includeInLayoutAndVisible = true;
   for (const [, id, value] of src.matchAll(/private var (_\w+):\w+ = ("[^"]*"|-?\d+|true|false);/g))
     panel[id] = JSON.parse(value);
@@ -134,6 +153,7 @@ function setup(overrides = {}) {
       else if (op === "VolumeDown") status.Volume -= 5;
       else if (op === "NextMode") status.LocalMode = (status.LocalMode + 1) % 4;
       else if (op === "ToggleResume") status.ResumeLocal = 1 - status.ResumeLocal;
+      else if (op === "ToggleOnFoot") status.PlayOnFoot = 1 - status.PlayOnFoot;
       else if (op === "Restart") {
         assert.equal(status.Source, 2);
         Object.assign(status, {State: 1, Remaining: status.Duration});
@@ -164,12 +184,30 @@ function setup(overrides = {}) {
   function beginShow() {
     const targets = [panel.emptyLabel, panel.menu, panel.radioAutoRow, panel.radioMenu, panel.radioEmpty,
       panel.radioRestart, panel.radioLocalOptions, panel.radioVolume, panel.radioPlaybackHeading,
-      panel.radioVolumeCaption, panel.radioActionGap]
+      panel.radioVolumeCaption, panel.radioActionGap, panel.radioOnFootRow]
       .filter(node => node?.visible && !ignored.has(node));
     for (const node of targets) node.visible = false;
     return () => { for (const node of targets) node.visible = true; };
   }
   return {panel, status, calls, actions, beginShow, frame(ms = 250) {clock += ms; panel.frame(null);}};
+}
+
+{
+  const {panel:p, frame, actions, beginShow, status} = setup({Default: 1});
+  frame();
+  assert(p.radioOnFootRow.visible && !p.radioOnFoot.toggled);
+  p.radioOnFoot.click();
+  assert(p.radioOnFoot.toggled && status.PlayOnFoot);
+  p.radioFiles.click();
+  assert(p.radioOnFootRow.visible && p.radioOnFoot.toggled);
+  p.radioOnFoot.click();
+  assert(!p.radioOnFoot.toggled && !status.PlayOnFoot);
+  const finish = beginShow();
+  p.radioNews.click();
+  finish();
+  assert(!p.radioOnFootRow.visible);
+  p.radioOnFoot.click();
+  assert.deepEqual(actions, ["ToggleOnFoot", "ToggleOnFoot"]);
 }
 
 for (const length of [0, 6]) {
@@ -200,18 +238,27 @@ for (const length of [0, 6]) {
   frame();
   assert(p.radioLocalOptions.visible && p.radioRestart.visible && p.radioRestart.enabled);
   assert(p.radioPlaybackHeading.visible && p.radioVolumeCaption.visible && !p.radioActionGap.visible);
+  // Horizontal boxes remember their previous column on vertical entry.
+  // Browsing back up to Local Music must prepare minus, without pressing it.
+  p.radioVolume.defaultChildToFocus = p.radioPlus;
+  p.radioFiles.onFocus(p.radioFiles);
+  assert.equal(p.radioVolume.defaultChildToFocus, p.radioMinus);
+  assert.deepEqual(actions, []);
   assert.equal(p.radioLevel.text, "35%");
   assert(p.radioResume.toggled && !p.radioAutoRow.visible);
   const labels = new Set();
   const initial = p.radioMode.label;
   for (let i = 0; i < 4; ++i) {
+    assert.equal(p.radioMode.icon, modeIcons[i]);
     labels.add(p.radioMode.label);
     assert(!p.radioMode.label.includes("  "));
     p.radioMode.click();
+    assert.equal(p.radioMode.icon, modeIcons[(i+1)%4], "mode icon must update on the same click");
     frame();
   }
   assert.equal(labels.size, 4);
   assert.equal(p.radioMode.label, initial);
+  assert.equal(p.radioMode.icon, modeIcons[0]);
   p.radioResume.click();
   frame();
   assert(!p.radioResume.toggled);
@@ -405,4 +452,13 @@ for (const length of [0, 6]) {
   p.playBtn.click();
   assert.deepEqual(actions, ["Play.2.119.5"]);
 }
-console.log("PASS native playlist, selected source, restored row, virtual rows, stale clicks, paging, volume, pause, stop and GalNet");
+for (const [mode, icon] of modeIcons.entries()) {
+  const {panel: p, frame, actions} = setup({Default: 2, LocalMode: mode});
+  frame();
+  assert.equal(p.radioMode.icon, icon, "restore saved mode");
+  p.radioWeb.click();
+  p.radioFiles.click();
+  assert.equal(p.radioMode.icon, icon, "changing source must preserve mode");
+  assert.deepEqual(actions, []);
+}
+console.log("PASS native playlist, mode icons, selected source, restored row, virtual rows, stale clicks, paging, volume, pause, stop and GalNet");

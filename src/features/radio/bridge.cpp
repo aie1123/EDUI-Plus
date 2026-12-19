@@ -19,6 +19,7 @@ bool supported(std::string_view op) {
     "Source", "Index", "State", "Failed", "Remaining", "Duration", "Volume",
     "VolumeUp", "VolumeDown", "Stop", "Toggle", "Prev", "Next",
     "Restart", "LocalMode", "NextMode", "ResumeLocal", "ToggleResume",
+    "PlayOnFoot", "ToggleOnFoot",
     "Browse.0", "Browse.1", "Browse.2", "Last.1", "Last.2"
   };
   for (auto name : names) if (op == name) return true;

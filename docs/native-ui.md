@@ -97,7 +97,9 @@ v0.4.0 将网络电台和本地音乐加入原有的 GalNet 播放列表。参�
 - [通信层](../src/features/radio/bridge.cpp)识别 `EDUI-Plus.Radio.*`。后台线程读取 UTF-8 配置、扫描目录并通过 Windows Media Foundation 播放。界面通过状态值和分段显示名更新列表与进度，不接收电台地址或音乐路径。日志同样省略这些信息。
 - [电台目录](../src/features/radio/catalog.cpp)先读取个人配置，再按直播地址补齐 6 个预置台。`include_default_stations = 0` 可关闭预置台。保存音量和音源时不把预置台写回 INI。
 - [游戏配乐控制](../src/features/radio/game_music.cpp)在播放线程通过游戏导出的 Wwise 接口请求背景音乐静音。仅在自定义音频确认播放且音量大于零时请求。原本已静音或接口缺失时不接管。暂停、停止、播完、音量归零和线程退出时释放自己的静音请求。切台失败且旧音频继续播放时保持静音。
-- 退出时检查日志中的 `stopped for confirmed quit` 或 `stopped for Journal Shutdown`。前者来自暂停菜单的确认事件，后者由[后台检查](../src/features/radio/shutdown_watch.h)识别本次启动的 Journal 新增的末尾记录。两条路径都先停止播放并取消切歌和重连，音频线程将输出归零后再释放资源。关闭面板、打开退出选项和取消退出都应保持播放。不要在 `DllMain` 中等待线程或调用音频接口。
+- 本地音乐的 `radioMode` 沿用原生 `Button`，`LocalMode` 同时决定文字和图标。四个[矢量图标](../tools/radio_mode_icons.py)与 `AudioPanel` 编译到同一脚本中，按钮皮肤通过 `Asset.linkage` 加载对应的 `Sprite`，处理缩放和焦点变色。构建时从压缩后的面板回读图标类并核对路径。实机切换四种模式时，检查单曲循环的数字 1 和高亮时的对比度。
+- 网络电台和本地音乐共用原生复选框“步行时继续播放”。`PlayOnFoot` 读取开关，`ToggleOnFoot` 切换并保存 `[Radio]` 下的 `play_on_foot`，默认关闭。收到 `Disembark` 时暂停本地音乐或断开直播，释放配乐静音。只有插件主动暂停的音频才会在非出租船的 `Embark` 时恢复。直接切换 SRV 或舰载机不影响播放。手动停止、死亡或重新加载游戏会取消待恢复的播放。
+- 退出时检查日志中的 `stopped for confirmed quit` 或 `stopped for Journal Shutdown`。前者来自暂停菜单的确认事件，后者由[后台检查](../src/features/radio/playback_journal.h)逐行识别本次启动的 Journal 新增记录。两条路径都先停止播放并取消切歌和重连，音频线程将输出归零后再释放资源。关闭面板、打开退出选项和取消退出都应保持播放。不要在 `DllMain` 中等待线程或调用音频接口。
 
 ### EDIHS 共存验证
 
@@ -158,7 +160,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\build\stock.cfx', "$gameDir\Elite
 | 变更 | 通过条件 |
 | --- | --- |
 | AS3 或资源打包 | 先运行资源构建，看到 `Verified CFX`，再运行 [test_search.mjs](../tests/test_search.mjs)。测试从回读脚本提取部分回调，在模拟宿主中执行。增加功能时为相应分支增加断言 |
-| 4 号面板或音频 | 按[构建指南](build.md)运行[首页](../tests/test_radio_home.mjs)和[播放列表](../tests/test_radio_playlist.mjs)回读测试，再运行 `test_radio_history`、`test_radio_catalog`、`test_radio_audio` 和 `test_radio_player`。用 `test_localized_panels` 核对三个面板的七语重建结果 |
+| 4 号面板或音频 | 按[构建指南](build.md)运行[首页](../tests/test_radio_home.mjs)和[播放列表](../tests/test_radio_playlist.mjs)回读测试，再运行 `test_radio_history`、`test_radio_catalog`、`test_radio_audio`、`test_radio_player` 和 `test_radio_travel`。用 `test_localized_panels` 核对三个面板的七语重建结果 |
 | 生成可安装版本 | 按[构建指南](build.md)构建 `EDUI-Plus` 和 `test_resource`。运行 [资源测试](../tests/test_resource.cpp) 检查版本与模拟资源替换，[打包测试](../tests/test_release.py) 确认仅包含 DLL，再运行 [加载测试](../tests/test_loader.py) 的启用、禁用和未安装 edloader 的模式。每条命令退出码均为 0 才部署 |
 | 只改文档 | 核对相对链接、源码符号和命令所需工作目录。无需部署 |
 
@@ -168,7 +170,7 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\build\stock.cfx', "$gameDir\Elite
 
 测试电台时，先确认打开 4 号面板播放列表不会自动播放。依次切换 GalNet、直播与本地音乐，核对焦点、音量、首页标题与进度、直播停止和本地暂停恢复。重新打开列表检查配置刷新，最后回到导航和市场复测搜索。
 
-本地音乐还要核对“从头播放”、四种模式、续播开关与重启后的定位。播放途中关闭面板，确认声音继续。随后正常退出游戏，确认无卡顿声，并检查同次日志中停止和解除静音的记录。
+本地音乐还要核对“从头播放”、四种模式、续播开关与重启后的定位。播放途中关闭面板，确认声音继续。分别用歌曲和电台核对下船步行、重新登船、SRV 与舰载机切换，再勾选“步行时继续播放”重复测试。手动暂停后上下船应继续保持暂停。随后正常退出游戏，确认无卡顿声，并检查同次日志中停止和解除静音的记录。
 
 选一处能听到游戏配乐的位置，播放电台或本地音乐，检查配乐是否消失、语音和飞船音效是否仍在。暂停本地音乐或停止电台，检查配乐是否恢复。日志 `Wwise background music mute flag confirmed` 只证明引擎的标志已经生效，还需听辨当前场景的声音是否归属背景音乐。
 

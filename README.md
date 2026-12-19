@@ -1,6 +1,6 @@
 # EDUI-Plus
 
-[简体中文](README.zh-CN.md) · [Download v0.4.0](https://github.com/aie1123/EDUI-Plus/releases/tag/v0.4.0) · [Installation](#installation) · [Radio setup](#panel-4-radio-and-music) · [Report an issue](https://github.com/aie1123/EDUI-Plus/issues/new/choose)
+[简体中文](README.zh-CN.md) · **[Download the latest EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/latest/download/EDUI-Plus.dll)** · [v0.4.2 Hotfix notes](https://github.com/aie1123/EDUI-Plus/releases/tag/v0.4.2) · [Installation](#installation) · [Radio setup](#panel-4-radio-and-music) · [Report an issue](https://github.com/aie1123/EDUI-Plus/issues/new/choose)
 
 **EDUI-Plus is a UI customization and enhancement mod for Elite Dangerous: Odyssey, currently in development.** It uses the game's native controls and focus navigation.
 
@@ -9,13 +9,13 @@
 - **Commodities Market** searches the active BUY or SELL list, including Black Market sales.
 
 > [!IMPORTANT]
-> **Install [edloader](https://github.com/arturbac/edloader/releases) first.** Download only [EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/download/v0.4.0/EDUI-Plus.dll). ED-UP, edworld, EDBF, ReShade and the developer Probe are optional.
+> **Install [edloader](https://github.com/arturbac/edloader/releases) first.** Download only [EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/download/v0.4.2/EDUI-Plus.dll). ED-UP, edworld, EDBF, ReShade and the developer Probe are optional.
 
 ## In-game screenshots
 
 ### Panel 4 · Radio and music
 
-Captured in Odyssey 4.5.0.2 while testing the v0.4.0 features. The pilot added the first station and supplied the local tracks. Stations 2–7 are [included by default](#panel-4-radio-and-music).
+Captured in Odyssey 4.5.0.2. The radio playlist shows [all six built-in stations](#panel-4-radio-and-music). The local tracks come from the player’s own music library.
 
 | Home · GalNet News | Home · Live radio |
 | --- | --- |
@@ -23,7 +23,7 @@ Captured in Odyssey 4.5.0.2 while testing the v0.4.0 features. The pilot added t
 
 | Playlist · Internet radio | Playlist · Local music |
 | --- | --- |
-| ![Internet Radio selected with Hutton Orbital Radio playing from a list of seven stations](docs/images/panel-4-playlist-internet-radio.png) | ![Local Music playing track 115 of 412 in shuffle mode at 70% volume, with Restart and Resume Last Position visible](docs/images/panel-4-playlist-local-music.png) |
+| ![Hutton Orbital Radio playing from the six built-in stations with Play on Foot enabled](docs/images/panel-4-playlist-internet-radio.png) | ![Local Music playing track 29 at 75% volume with the In Order icon, Resume Last Position and Play on Foot visible](docs/images/panel-4-playlist-local-music.png) |
 
 ### Market and Navigation search
 
@@ -43,7 +43,7 @@ Captured in Odyssey 4.5.0.1 with EDUI-Plus 0.3.13.
 
 Windows x64, flat-screen mode. The radio features were tested in **Odyssey 4.5.0.2 (r337764/r0)** with **edloader 1.4.0**. Keep Odyssey up to date through your launcher. VR is untested.
 
-**Already using EDUI-Plus?** Close the game and replace the existing `plugins\EDUI-Plus.dll`. Keep `edloader.txt`, your configuration and playback history. See [what changed in v0.4.0](docs/release-0.4.0.md).
+**Already using EDUI-Plus?** Close the game and replace the existing `plugins\EDUI-Plus.dll`. Keep `edloader.txt`, your configuration and playback history. See [what changed in v0.4.2](docs/release-0.4.2.md).
 
 1. Close the game. Install [edloader from its releases](https://github.com/arturbac/edloader/releases) using the [edloader installation guide](https://github.com/arturbac/edloader/blob/main/doc/users.md#install). If edloader works already, keep your setup. Avoid overwriting another mod's `d3d11.dll`.
 2. Open [Releases](https://github.com/aie1123/EDUI-Plus/releases) and download **`EDUI-Plus.dll`** from **Assets** on the newest release that includes it. GitHub's **Source code** archives are for developers.
@@ -104,9 +104,13 @@ While custom audio is active, use the existing **HOME** or **PLAYLIST** controls
 
 Closing panel 4 keeps your audio playing. Confirming a return to the main menu or quitting the game stops it.
 
+**On foot** · By default, leaving your ship or SRV on foot pauses local music and disconnects live radio. Boarding a ship or SRV resumes the paused track or reconnects to the live broadcast. Taking a taxi leaves playback suspended. Manually paused or stopped audio stays silent. Switching directly to an SRV or ship-launched fighter keeps audio playing.
+
+Select **PLAY ON FOOT** under either **INTERNET RADIO** or **LOCAL MUSIC** to keep listening while walking. Both tabs share the same saved setting (`play_on_foot = 1` under `[Radio]`).
+
 **Local music** · Choose **RESTART** beside **STOP** to play the current or paused track from the beginning. Under **PLAYBACK**, clear **RESUME LAST POSITION** to start each selection from the beginning. The play/pause button still resumes a paused track.
 
-Press **Space** or controller **Select** on **MODE** to cycle through four options.
+Press **Space** or controller **Select** on **MODE** to cycle through four options. The icon changes with the mode. Repeat One shows a 1 inside the loop.
 
 | Mode | When the track ends |
 | --- | --- |
@@ -134,6 +138,7 @@ default_source = network
 volume = 35
 local_mode = sequential
 resume_local = 1
+play_on_foot = 0
 include_default_stations = 1
 
 [Radio.Station.1]
@@ -198,7 +203,7 @@ This is an unofficial mod, unaffiliated with Frontier Developments. Review the [
 
 ## Roadmap
 
-[Version 0.4.0](docs/release-0.4.0.md) adds radio and local music to the search and language features introduced in earlier releases. The next design under consideration is a redesign of **System Map → Orrery View** for the current star system.
+[v0.4.2 Hotfix](docs/release-0.4.2.md) fixes playlist focus and adds playback mode icons and an option to keep listening on foot. The next design under consideration is a redesign of **System Map → Orrery View** for the current star system.
 
 ## Project map
 

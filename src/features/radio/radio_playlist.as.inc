@@ -15,6 +15,8 @@
       public var radioLocalOptions:VBox;
       public var radioMode:Button;
       public var radioResume:CheckBox;
+      public var radioOnFootRow:HBox;
+      public var radioOnFoot:CheckBox;
       public var radioMenu:VMenu;
       public var radioEmpty:Label;
       private var _browse:int = 0;
@@ -48,6 +50,7 @@
          _showEffect.addIgnore(this.radioMenu);
          _showEffect.addIgnore(this.radioVolume);
          _showEffect.addIgnore(this.radioLocalOptions);
+         _showEffect.addIgnore(this.radioOnFootRow);
          _showEffect.addIgnore(this.radioRestart);
          _showEffect.addIgnore(this.radioActionGap);
          _showEffect.addIgnore(this.radioPlaybackHeading);
@@ -60,11 +63,13 @@
          this.radioNews.addEventListener(ButtonEvent.TOGGLE,this.radioSourceSelect);
          this.radioWeb.addEventListener(ButtonEvent.TOGGLE,this.radioSourceSelect);
          this.radioFiles.addEventListener(ButtonEvent.TOGGLE,this.radioSourceSelect);
+         this.radioFiles.focusedOn.add(this.radioFilesFocused);
          this.radioPlus.addEventListener(ButtonEvent.SELECT,this.radioAdjust);
          this.radioMinus.addEventListener(ButtonEvent.SELECT,this.radioAdjust);
          this.radioRestart.addEventListener(ButtonEvent.SELECT,this.radioLocalAction);
          this.radioMode.addEventListener(ButtonEvent.SELECT,this.radioLocalAction);
          this.radioResume.addEventListener(ButtonEvent.TOGGLE,this.radioLocalAction);
+         this.radioOnFoot.addEventListener(ButtonEvent.TOGGLE,this.radioOnFootToggle);
          this.radioMenu.setStyle("itemRendererClass",Button);
          this.radioMenu.setStyle("itemRendererStyle","radioTrackBtn");
          this.radioMenu.setStyle("itemRendererHeight",36);
@@ -91,6 +96,13 @@
          return result;
       }
 
+      private function radioFilesFocused(button:Button) : void
+      {
+         // HBox remembers the last horizontal selection. Only reset its entry
+         // column when coming from the sources, never during volume adjustment.
+         this.radioVolume.defaultChildToFocus = this.radioMinus;
+      }
+
       private function radioSourceSelect(event:Event) : void
       {
          event.preventDefault();
@@ -108,6 +120,7 @@
          this.radioFiles.toggled = source == 2;
          this.radioAutoRow.includeInLayoutAndVisible = source == 0;
          this.radioVolume.includeInLayoutAndVisible = source != 0;
+         this.radioOnFootRow.includeInLayoutAndVisible = source != 0;
          this.radioRestart.includeInLayoutAndVisible = source == 2;
          this.radioLocalOptions.includeInLayoutAndVisible = source == 2;
          this.radioPlaybackHeading.includeInLayoutAndVisible = source == 2;
@@ -231,6 +244,14 @@
          this._radioTick = -200;
       }
 
+      private function radioOnFootToggle(event:Event) : void
+      {
+         event.preventDefault();
+         if(!this._browse) return;
+         this.radioValue("ToggleOnFoot");
+         this.radioRefresh();
+      }
+
       private function radioLocalAction(event:Event) : void
       {
          if(event.currentTarget == this.radioResume) event.preventDefault();
@@ -285,12 +306,15 @@
          if(this._browse)
          {
             this.clearBtn.label = this._browse == 2 || state == 3 ? "@stop@" : "@now@";
+            this.radioOnFoot.toggled = this.radioValue("PlayOnFoot") == 1;
             if(this._browse == 2)
             {
                this.radioRestart.enabled = source == 2 && (state == 1 || state == 2) && this.radioValue("Index") >= 0;
                var mode:int = int(this.radioValue("LocalMode"));
                var modeName:String = mode == 1 ? "@shuffle@" : mode == 2 ? "@repeat_all@" : mode == 3 ? "@repeat_one@" : "@sequential@";
+               var modeIcon:String = mode == 1 ? "eduiplus.radio.ShuffleIcon" : mode == 2 ? "eduiplus.radio.RepeatAllIcon" : mode == 3 ? "eduiplus.radio.RepeatOneIcon" : "eduiplus.radio.InOrderIcon";
                if(this.radioMode.label != modeName) this.radioMode.label = modeName;
+               if(this.radioMode.icon != modeIcon) this.radioMode.icon = modeIcon;
                this.radioResume.toggled = this.radioValue("ResumeLocal") == 1;
             }
             var level:String = (this._browse == 2 ? "" : "@volume@ ") + this.radioValue("Volume") + "%";

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project("EDUI-Plus" VERSION 0.4.0 LANGUAGES C CXX RC)
+project("EDUI-Plus" VERSION 0.4.2 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -53,7 +53,7 @@ add_library(radio_backend STATIC
   src/features/radio/catalog.cpp src/features/radio/catalog.h
   src/features/radio/history.cpp src/features/radio/history.h
   src/features/radio/player.cpp src/features/radio/player.h
-  src/features/radio/shutdown_watch.h src/runtime/session_journal.h
+  src/features/radio/playback_journal.h src/runtime/session_journal.h
   src/features/radio/bridge.cpp src/features/radio/bridge.h
 )
 target_include_directories(radio_backend PUBLIC src)
@@ -143,7 +143,7 @@ foreach(test IN ITEMS test_resource test_localized_panels)
 endforeach()
 target_compile_definitions(test_resource PRIVATE EDUI_PLUS_RADIO)
 target_link_libraries(test_resource PRIVATE radio_backend)
-foreach(test IN ITEMS test_radio_audio test_radio_catalog test_radio_player test_radio_history)
+foreach(test IN ITEMS test_radio_audio test_radio_catalog test_radio_player test_radio_history test_radio_travel)
   add_executable(${test} EXCLUDE_FROM_ALL tests/${test}.cpp)
   target_compile_definitions(${test} PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE)
   target_compile_options(${test} PRIVATE /W4 /EHsc /permissive- /utf-8)

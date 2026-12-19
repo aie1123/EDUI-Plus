@@ -20,6 +20,9 @@ volume = 35
 local_mode = sequential
 ; Set to 0 to start selected tracks at the beginning.
 resume_local = 1
+; Pause local tracks and disconnect live radio when walking.
+; Set to 1 to keep both playing on foot. SRVs and fighters always keep playing.
+play_on_foot = 0
 ; Show the six built-in streams after your stations. Set to 0 for your list only.
 ; A matching stream URL keeps your station name and position.
 include_default_stations = 1

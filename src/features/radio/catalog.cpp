@@ -101,7 +101,7 @@ struct Parsed {
   Sections folders;
   bool include_default_stations{true};
   // Views into the original text exclude surrounding quotes, spaces and comments.
-  std::wstring_view volume, source, mode, resume;
+  std::wstring_view volume, source, mode, resume, on_foot;
   size_t header_end{std::wstring_view::npos};
 };
 
@@ -185,6 +185,10 @@ bool parse(std::wstring const &text, Parsed &result, bool saving) {
         if (value != L"0" && value != L"1") return false;
         result.resume = value;
         result.catalog.resume_local = value == L"1";
+      } else if (key == L"play_on_foot") {
+        if (value != L"0" && value != L"1") return false;
+        result.on_foot = value;
+        result.catalog.play_on_foot = value == L"1";
       } else return false;
     }
   }
@@ -314,8 +318,8 @@ bool refresh_catalog(std::filesystem::path const &ini, Catalog &catalog) noexcep
 
 bool save_preferences(std::filesystem::path const &ini, std::optional<unsigned> volume,
                       std::optional<Source> source, std::optional<LocalMode> mode,
-                      std::optional<bool> resume) noexcept try {
-  if (!volume && !source && !mode && !resume) return true;
+                      std::optional<bool> resume, std::optional<bool> on_foot) noexcept try {
+  if (!volume && !source && !mode && !resume && !on_foot) return true;
   if (mode && static_cast<size_t>(*mode) >= std::size(modes)) return false;
   if ((volume && *volume > 100) || (source && *source != Source::galnet &&
       *source != Source::network && *source != Source::local)) return false;
@@ -342,6 +346,8 @@ bool save_preferences(std::filesystem::path const &ini, std::optional<unsigned> 
     set(parsed.mode, L"local_mode", std::wstring(modes[static_cast<size_t>(*mode)]));
   if (resume && (parsed.resume.empty() || parsed.catalog.resume_local != *resume))
     set(parsed.resume, L"resume_local", *resume ? L"1" : L"0");
+  if (on_foot && (parsed.on_foot.empty() || parsed.catalog.play_on_foot != *on_foot))
+    set(parsed.on_foot, L"play_on_foot", *on_foot ? L"1" : L"0");
   if (edits.empty() && additions.empty()) return true;
   // Apply replacements from back to front. Missing keys go after the header,
   // so they cannot change offsets of the original values.

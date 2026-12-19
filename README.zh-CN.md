@@ -1,6 +1,6 @@
 # EDUI-Plus
 
-[English](README.md) · [下载 v0.4.0](https://github.com/aie1123/EDUI-Plus/releases/tag/v0.4.0) · [安装指南](#玩家下载与安装) · [电台设置](#4-号面板的电台和音乐) · [反馈问题](https://github.com/aie1123/EDUI-Plus/issues/new/choose)
+[English](README.md) · **[直接下载最新版 EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/latest/download/EDUI-Plus.dll)** · [v0.4.2 Hotfix 更新说明](https://github.com/aie1123/EDUI-Plus/releases/tag/v0.4.2) · [安装指南](#玩家下载与安装) · [电台设置](#4-号面板的电台和音乐) · [反馈问题](https://github.com/aie1123/EDUI-Plus/issues/new/choose)
 
 **EDUI-Plus 是一款开发中的《Elite Dangerous: Odyssey》界面自定义与增强模组。** 新控件沿用游戏原生样式和焦点操作。
 
@@ -9,13 +9,13 @@
 - **商品市场**。搜索当前 BUY 或 SELL 列表，也支持黑市出售页面。
 
 > [!IMPORTANT]
-> **必须先安装 [edloader](https://github.com/arturbac/edloader/releases)。** 玩家只需下载 [EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/download/v0.4.0/EDUI-Plus.dll)。ED-UP、edworld、EDBF、ReShade 和开发工具 EDUI-Probe 均为可选项。
+> **必须先安装 [edloader](https://github.com/arturbac/edloader/releases)。** 玩家只需下载 [EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/download/v0.4.2/EDUI-Plus.dll)。ED-UP、edworld、EDBF、ReShade 和开发工具 EDUI-Probe 均为可选项。
 
 ## 游戏内效果图
 
 ### 4 号面板 · 电台与音乐
 
-以下是为 v0.4.0 测试电台功能时在《奥德赛》4.5.0.2 中截取的画面。图中第 1 台和本地音乐由玩家自行添加，第 2～7 台是[默认附带的 6 个电台](#4-号面板的电台和音乐)。
+截图来自《奥德赛》4.5.0.2。网络电台列表展示了[全部 6 个预置电台](#4-号面板的电台和音乐)。本地音乐由玩家自行提供。
 
 | 主页 · GalNet 新闻 | 主页 · 电台直播 |
 | --- | --- |
@@ -23,7 +23,7 @@
 
 | 播放列表 · 网络电台 | 播放列表 · 本地音乐 |
 | --- | --- |
-| ![左栏选中网络电台，右栏 7 个电台中正在播放 Hutton Orbital Radio](docs/images/panel-4-playlist-internet-radio.png) | ![本地音乐以 70% 音量随机播放 412 首中的第 115 首，左侧显示从头播放和续播上次进度](docs/images/panel-4-playlist-local-music.png) |
+| ![网络电台列表显示 6 个预置电台，正在收听 Hutton Orbital Radio，左侧已勾选步行时继续播放](docs/images/panel-4-playlist-internet-radio.png) | ![本地音乐以 75% 音量顺序播放第 29 首曲目，左侧显示顺序播放图标、续播上次进度和步行时继续播放](docs/images/panel-4-playlist-local-music.png) |
 
 ### 商品市场与导航搜索
 
@@ -41,7 +41,7 @@
 
 适用于 Windows x64 平面(屏幕)模式。电台功能已在《奥德赛》**4.5.0.2（r337764/r0）** 和 **edloader 1.4.0** 上实测。请通过启动器将游戏更新到最新版本。VR 尚未验证。
 
-**已有 EDUI-Plus 的玩家**可退出游戏，替换 `plugins\EDUI-Plus.dll`，保留 `edloader.txt`、个人配置和播放历史。[查看 v0.4.0 更新说明](docs/release-0.4.0.md)。
+**已有 EDUI-Plus 的玩家**可退出游戏，替换 `plugins\EDUI-Plus.dll`，保留 `edloader.txt`、个人配置和播放历史。[查看 v0.4.2 更新说明](docs/release-0.4.2.md)。
 
 1. **先安装 edloader。** 从 [edloader Releases](https://github.com/arturbac/edloader/releases) 下载，并参照 [edloader 安装指南](https://github.com/arturbac/edloader/blob/main/doc/users.md#install) 配置。若已有正常工作的 edloader，请保留现有设置。不要覆盖其他模组正在使用的 `d3d11.dll`。
 2. 打开 [Releases](https://github.com/aie1123/EDUI-Plus/releases)，找到最新提供 DLL 的版本，在 **Assets** 中下载 **`EDUI-Plus.dll`**。玩家无需下载 Source code 压缩包。
@@ -102,9 +102,13 @@ language = auto
 
 关闭 4 号面板后，电台和本地音乐会继续播放。确认返回主菜单或退出游戏时，播放会停止。
 
+**步行时继续播放** · 默认关闭。从飞船或 SRV 下到地面步行时，本地音乐暂停，网络电台断开。重新登船或登上 SRV 后，歌曲从暂停处继续，电台重新接入直播。搭乘出租船不会触发恢复，手动暂停或停止的音频也不会自动播放。直接换乘 SRV 或舰载机时，音频持续播放。
+
+想在步行时继续收听，可以在**网络电台**或**本地音乐**页勾选**步行时继续播放**。两页共用一个设置，自动保存到 `[Radio]` 下的 `play_on_foot = 1`。
+
 **本地音乐** · 选择“停止”旁的**从头播放**，可重播正在播放或暂停的歌曲。在**播放设置**中取消勾选**续播上次进度**，此后每次选歌都从头开始。暂停后按播放键仍会从暂停处继续。
 
-选中**模式**后按空格或手柄确认键，即可依次切换以下四种播放方式。
+选中**模式**后按空格或手柄确认键即可切换播放方式。右侧图标随模式变化，单曲循环的箭头中间标有数字 1。
 
 | 模式 | 当前曲目播完后 |
 | --- | --- |
@@ -132,6 +136,7 @@ default_source = network
 volume = 35
 local_mode = sequential
 resume_local = 1
+play_on_foot = 0
 include_default_stations = 1
 
 [Radio.Station.1]
@@ -188,7 +193,7 @@ enabled = 0
 
 ## 后续路线
 
-[v0.4.0](docs/release-0.4.0.md) 在原有搜索和多语言界面基础上加入了自定义电台与本地音乐。后续计划探索改造**恒星系统地图（System Map）中的 Orrery View**，保留当前恒星系统的轨道视图和操作方式。
+[v0.4.2 Hotfix](docs/release-0.4.2.md) 修复了播放列表的焦点移动问题，加入步行播放选项和播放模式图标。后续计划探索改造**恒星系统地图（System Map）中的 Orrery View**，保留当前恒星系统的轨道视图和操作方式。
 
 ## 发布形式
 

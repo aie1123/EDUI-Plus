@@ -11,7 +11,7 @@ LIMITS = {
     "stop": 10, "connecting": 14, "retry": 16, "empty_network": 48, "empty_local": 48,
     "failed": 24, "paused": 12, "stopped": 14, "playing": 14, "now": 24,
     "unavailable": 24, "loading": 12,
-    "restart": 10, "playback": 18, "mode": 8, "resume": 22,
+    "restart": 10, "playback": 18, "mode": 8, "resume": 22, "on_foot": 22,
     "sequential": 12, "shuffle": 12, "repeat_all": 12, "repeat_one": 12,
 }
 REQUIRED = {"galnet": ("GalNet",), "empty_network": ("EDUI-Plus.ini",), "empty_local": ("MP3", "WAV")}

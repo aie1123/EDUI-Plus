@@ -24,6 +24,7 @@ struct Catalog {
   unsigned volume{35};
   LocalMode local_mode{LocalMode::sequential};
   bool resume_local{true};
+  bool play_on_foot{};
   std::vector<Item> stations, tracks;
   bool operator==(Catalog const &) const = default;
 };
@@ -36,7 +37,7 @@ bool refresh_catalog(std::filesystem::path const &ini, Catalog &catalog) noexcep
 // Leave unrelated settings and user comments intact. False means no save.
 bool save_preferences(std::filesystem::path const &ini, std::optional<unsigned> volume,
                       std::optional<Source> source, std::optional<LocalMode> mode = {},
-                      std::optional<bool> resume = {}) noexcept;
+                      std::optional<bool> resume = {}, std::optional<bool> on_foot = {}) noexcept;
 
 // Zero-based chunk index, 3 UTF-16 units per double, first unit in the low bits.
 // Zero terminates the string. Append all units before rendering, as a surrogate

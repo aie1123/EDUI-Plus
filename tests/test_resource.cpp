@@ -176,6 +176,8 @@ void test_radio_bridge() {
   CHECK(!request("EDUI-Plus.Radio.Restart") && request("EDUI-Plus.Radio.ResumeLocal") == 1);
   CHECK(request("EDUI-Plus.Radio.ToggleResume") && !request("EDUI-Plus.Radio.ResumeLocal"));
   CHECK(request("EDUI-Plus.Radio.NextMode") && request("EDUI-Plus.Radio.LocalMode") == 1);
+  CHECK(!request("EDUI-Plus.Radio.PlayOnFoot") && request("EDUI-Plus.Radio.ToggleOnFoot"));
+  CHECK(request("EDUI-Plus.Radio.PlayOnFoot"));
   CHECK(logs == 1 && !unexpected_log);
   // Start a silent local track and deliver the menu action through the real
   // communication dispatcher. The original game must still receive it once.
@@ -222,7 +224,7 @@ void test_radio_bridge() {
   fs::remove(dir / "EDUI-Plus.radio-history.ini");
   edui_plus::radio::Catalog restored;
   CHECK(edui_plus::radio::refresh_catalog(ini, restored));
-  CHECK(restored.default_source == edui_plus::radio::Source::network && restored.volume == 5);
+  CHECK(restored.default_source == edui_plus::radio::Source::network && restored.volume == 5 && restored.play_on_foot);
   kb::get_parameter_method = saved_method;
   kb::original_communication_dispatch = saved_dispatch;
   forwarded = 0;

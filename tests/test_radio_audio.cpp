@@ -134,6 +134,16 @@ int main() try {
   wait([](auto){ return !music::muted; });
   CHECK(music::writes == 8);
   audio.stop();
+  audio.play(silence.path.native(), 33);
+  wait([](auto s){ return s.current == 33; });
+  audio.play(silence.path.native(), 34);
+  const auto kept = audio.cancel_pending();
+  CHECK(!kept.pending && (kept.current == 33 || kept.current == 34));
+  audio.pause(true);
+  wait([](auto s){ return s.paused; });
+  std::this_thread::sleep_for(150ms);
+  CHECK(audio.status().current == kept.current && !audio.status().pending);
+  audio.stop();
   // Never clear an existing mute, even when the worker exits during playback.
   for (unsigned i = 0; i < 3; ++i) {
     music::ready = i != 0;

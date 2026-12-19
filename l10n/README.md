@@ -5,7 +5,7 @@ The plugin ships seven interface languages. English comes from the templates. Ea
 | Controls | English source | Translated files | Labels per language |
 | --- | --- | --- | --- |
 | Navigation and market search | [edui-plus.pot](edui-plus.pot) | `l10n/<locale>.po` | 9 |
-| Panel 4 HOME and PLAYLIST | [radio.pot](radio/radio.pot) | `l10n/radio/<locale>.po` | 26 |
+| Panel 4 HOME and PLAYLIST | [radio.pot](radio/radio.pot) | `l10n/radio/<locale>.po` | 27 |
 
 ## Editing a translation
 
@@ -24,6 +24,6 @@ py -3.13 -B tools/radio_text.py
 py -3.13 -B tests/test_radio_text.py
 ```
 
-Release builds require all 35 labels in each language. Follow the [build guide](../docs/build.md#build-and-checks) to regenerate all three panels in seven languages and test the exported scripts. Keep game assets and generated exports local.
+Release builds require all 36 labels in each language. Follow the [build guide](../docs/build.md#build-and-checks) to regenerate all three panels in seven languages and test the exported scripts. Keep game assets and generated exports local.
 
-Check the Navigation and market buttons, controller row, source names, RESTART, playback mode and resume checkbox in game. Width checks alone cannot verify game fonts or clipping. Simplified Chinese requires compatible game fonts.
+Check the Navigation and market buttons, controller row, source names, RESTART, playback mode, RESUME LAST POSITION and PLAY ON FOOT checkboxes in game. Width checks alone cannot verify game fonts or clipping. Simplified Chinese requires compatible game fonts.

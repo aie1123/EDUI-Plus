@@ -15,7 +15,7 @@ class RadioTextTests(unittest.TestCase):
     def test_locales_keys_and_safe_attributes(self):
         keys = ("source galnet network local volume live stop connecting retry empty_network "
                 "empty_local failed paused stopped playing now unavailable loading "
-                "restart playback mode resume sequential shuffle repeat_all repeat_one").split()
+                "restart playback mode resume on_foot sequential shuffle repeat_all repeat_one").split()
         self.assertEqual(len(localization.LOCALES), 7)
         for locale in localization.LOCALES:
             with self.subTest(locale=locale):
@@ -29,6 +29,7 @@ class RadioTextTests(unittest.TestCase):
                     self.assertEqual(ET.fromstring(f'<Label text="{text}"/>').attrib["text"], text)
                 self.assertEqual(len(localization.load_catalog(locale, strict=True)), 9)
         self.assertEqual(radio.radio_labels("zh-CN")["now"], "定位当前播放")
+        self.assertEqual(radio.radio_labels("zh-CN")["on_foot"], "步行时继续播放")
 
     def test_reject_unknown_locale(self):
         with self.assertRaises(ValueError):

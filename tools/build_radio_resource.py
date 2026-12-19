@@ -3,6 +3,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from pathlib import Path
+import re
 import struct
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import zlib
 from build_panel_resource import BUILD, checked, split_abc
 from localization import LOCALES
 from panel_delta import write_delta
+from radio_mode_icons import ICONS
 from radio_text import radio_labels
 
 STOCK = "9f5742ce1c4e8ed517ae03429736d483464f294d0dca3dada165953efe4f299c"
@@ -19,6 +21,7 @@ STOCK_SIZE = 581675
 HOME = Path("components/audio/AudioPlayer.as")
 PLAYLIST = Path("components/panels/AudioPanel.as")
 CLASSES = "components.audio.AudioPlayer,components.panels.AudioPanel"
+VERIFY_CLASSES = ",".join([CLASSES, *("eduiplus.radio." + name for name in ICONS)])
 OUTPUT = BUILD / "native-package" / "locales"
 
 
@@ -53,12 +56,26 @@ def verify_scripts(home, playlist, labels):
                   "AudioPlayerData.PLAYLIST_CONTEXT", labels["network"], labels["local"], labels["empty_local"],
                   "addIgnore(this.emptyLabel)", "addIgnore(this.radioAutoRow)", "radioLocalAction",
                   '"Restart"', '"NextMode"', '"ToggleResume"', labels["restart"], labels["resume"],
-                  labels["playback"], labels["mode"], labels["sequential"], labels["shuffle"],
+                  labels["playback"], labels["mode"], labels["on_foot"], '"ToggleOnFoot"', '"PlayOnFoot"',
+                  "addIgnore(this.radioOnFootRow)", labels["sequential"], labels["shuffle"],
                   labels["repeat_all"], labels["repeat_one"]):
         checked(token in playlist, f"missing playlist behavior after compilation: {token!a}")
     for code in (home, playlist):
         for control in ("prevBtn", "playBtn", "nextBtn"):
             checked(code.count(f'id="{control}"') == 1, f"missing or duplicate native {control}")
+
+
+def verify_mode_icons(scripts, playlist):
+    # Asset.linkage looks up each Sprite by name at runtime. Verify the actual
+    # compiled definitions as well as the four strings used by the button.
+    for name, paths in ICONS.items():
+        symbol = (scripts / "eduiplus/radio" / (name + ".as")).read_text(encoding="utf-8")
+        checked(f'"eduiplus.radio.{name}"' in playlist and
+                f"public class {name} extends Sprite" in symbol, f"invalid mode icon linkage: {name}")
+        points = re.findall(r"graphics\.(moveTo|lineTo)\(([\d.]+),([\d.]+)\)", symbol)
+        expected = [("lineTo" if i else "moveTo", x, y) for path in paths for i, (x, y) in enumerate(path)]
+        checked([(op, float(x), float(y)) for op, x, y in points] == expected and
+                symbol.count("graphics.endFill()") == len(paths), f"altered mode icon: {name}")
 
 
 def generate(args, locales):
@@ -101,10 +118,11 @@ def generate(args, locales):
             final = work / "packed.gfx"
             final.write_bytes(packed)
             verify = work / "verify"
-            ffdec("-selectclass", CLASSES, "-export", "script", verify, final)
+            ffdec("-selectclass", VERIFY_CLASSES, "-export", "script", verify, final)
             home, playlist = ((verify / "scripts" / path).read_text(encoding="utf-8")
                               for path in (HOME, PLAYLIST))
             verify_scripts(home, playlist, labels)
+            verify_mode_icons(verify / "scripts", playlist)
             out = work / "radio"
             out.mkdir()
             (out / "_radio.cfx").write_bytes(packed)

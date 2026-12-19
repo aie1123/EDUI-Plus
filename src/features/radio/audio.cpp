@@ -368,6 +368,17 @@ void Audio::play(std::wstring source, std::uint64_t id, unsigned resume_seconds)
   p.state.error = S_OK;
   p.wake.notify_one();
 }
+AudioStatus Audio::cancel_pending() {
+  auto &p = *impl_;
+  std::lock_guard guard(p.lock);
+  if (p.state.pending) {
+    ++p.generation;
+    p.source.clear();
+    p.state.pending = 0;
+    p.wake.notify_one();
+  }
+  return p.state;
+}
 void Audio::stop() {
   auto &p = *impl_;
   std::lock_guard guard(p.lock);

@@ -7,6 +7,7 @@ import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from build_radio_resource import STOCK_SIZE, pack_movie, reviewed_movie
+from radio_mode_icons import ICONS
 
 
 def movie(script=b"abc", trailer=b"", flags=b"flag"):
@@ -17,6 +18,13 @@ def movie(script=b"abc", trailer=b"", flags=b"flag"):
 
 
 class RadioResourceTests(unittest.TestCase):
+    def test_mode_icons_center_on_native_asset_origin(self):
+        # Asset centers by height without subtracting the shape's top inset.
+        for name, paths in ICONS.items():
+            with self.subTest(icon=name):
+                ys = [y for path in paths for _, y in path]
+                self.assertEqual(min(ys), 0)
+
     def test_unreviewed_stock(self):
         for unreviewed in (b"", bytes(STOCK_SIZE)):
             with self.assertRaisesRegex(ValueError, "unreviewed"):

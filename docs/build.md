@@ -38,11 +38,12 @@ foreach ($lang in 'en-GB','fr-FR','de-DE','ru-RU','es-ES','pt-BR','zh-CN') {
     node tests/test_radio_playlist.mjs "build\native-package\locales\$lang\radio\verified_playlist.as"
 }
 cmake --preset windows-release
-cmake --build --preset windows-release --target EDUI-Plus test_resource test_localized_panels test_radio_audio test_radio_catalog test_radio_player test_radio_history
+cmake --build --preset windows-release --target EDUI-Plus test_resource test_localized_panels test_radio_audio test_radio_catalog test_radio_player test_radio_history test_radio_travel
 & '.\build\windows-release\Release\test_radio_history.exe'
 & '.\build\windows-release\Release\test_radio_audio.exe'
 & '.\build\windows-release\Release\test_radio_catalog.exe'
 & '.\build\windows-release\Release\test_radio_player.exe'
+& '.\build\windows-release\Release\test_radio_travel.exe'
 & '.\build\windows-release\Release\test_localized_panels.exe' build\stock.cfx $marketStock build\native-package $radioStock
 & '.\build\windows-release\Release\test_resource.exe' --check-compatibility "$gameDir\EliteDangerous64.exe"
 & '.\build\windows-release\Release\test_resource.exe' "$gameDir\EliteDangerous64.exe" build\stock.cfx 'build\native-package\EDUI-Plus_cockpit.cfx' $marketStock 'build\native-package\EDUI-Plus_market.cfx' $radioStock 'build\native-package\locales\en-GB\radio\_radio.cfx'
@@ -55,7 +56,7 @@ py -3.13 -B tests/test_loader.py $loaderDll --old-ini
 py -3.13 -B tests/test_loader.py $loaderDll --without-loader
 ```
 
-Check the exit status of each command before staging or publishing. The audio tests use silent WAV and MP3 fixtures and require Windows Media Foundation with a working playback device. They do not contact live stations.
+Check the exit status of each command before staging or publishing. The audio tests use silent WAV and MP3 fixtures and require Windows Media Foundation with a working playback device. They do not contact live stations. `test_radio_travel` uses simulated streams and a temporary Journal to verify disconnects, reconnections and cancellation.
 
 Regenerate all 21 deltas after editing panels or translations. `build_localized_panels.py` calls `build_radio_resource.py --all` automatically. The builder verifies each original hash, imports the modified classes, preserves the trailer and checks translated labels on readback. Only deltas go into the DLL. The final two `test_resource.exe` arguments enable the additional panel 4 comparison.
 

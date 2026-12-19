@@ -2,7 +2,7 @@
 #include "audio.h"
 #include "catalog.h"
 #include "history.h"
-#include "shutdown_watch.h"
+#include "playback_journal.h"
 
 #include <algorithm>
 #include <charconv>
@@ -55,7 +55,7 @@ struct Selection {
 
 struct Player::Impl {
   std::filesystem::path ini;
-  ShutdownWatch journal;
+  PlaybackJournal journal;
   runtime::log_callback logger;
   std::mutex lock;
   std::condition_variable wake;
@@ -67,7 +67,7 @@ struct Player::Impl {
   std::optional<unsigned> save_volume;
   std::optional<Source> save_source;
   std::optional<LocalMode> save_mode;
-  std::optional<bool> save_resume;
+  std::optional<bool> save_resume, save_on_foot;
   bool save_history{};
   unsigned saved_seconds{};
   unsigned revision{}, retries{};
@@ -75,6 +75,10 @@ struct Player::Impl {
   Audio audio;
   std::uint64_t serial{};
   Selection active, pending, last;
+  // Only the worker that automatically paused an item may resume it.
+  enum class Suspended { none, track, station };
+  Suspended suspended{};
+  bool manual_pause{};
   bool advancing{};
   unsigned remaining_attempts{};
   std::vector<unsigned> shuffle_order;
@@ -137,7 +141,11 @@ struct Player::Impl {
       save_history = true;
   }
 
-  bool dirty() const { return save_history || save_volume || save_source || save_mode || save_resume; }
+  bool dirty() const { return save_history || save_volume || save_source || save_mode || save_resume || save_on_foot; }
+
+  bool watching() const {
+    return active.id || pending.id || retry_at != Clock::time_point{} || suspended != Suspended::none;
+  }
 
   void persist(std::unique_lock<std::mutex> &guard) {
     auto history = save_history ? recent : History{};
@@ -147,8 +155,9 @@ struct Player::Impl {
     auto source = std::exchange(save_source, {});
     auto mode = std::exchange(save_mode, {});
     auto resume = std::exchange(save_resume, {});
+    auto on_foot = std::exchange(save_on_foot, {});
     guard.unlock();
-    const bool saved = save_preferences(ini, volume, source, mode, resume);
+    const bool saved = save_preferences(ini, volume, source, mode, resume, on_foot);
     if (!history.empty()) write_history(ini, history);
     guard.lock();
     if (saved && volume) catalog.volume = *volume;
@@ -178,13 +187,10 @@ struct Player::Impl {
       if (found != recent.end()) seconds = found->seconds;
     }
     audio.play(choice.item.source, choice.id, seconds);
+    suspended = Suspended::none;
     // An older request may have finished exactly as play() superseded it.
     // Keep the correct title while the replacement is opening.
-    const auto now = audio.status();
-    if (pending.id && pending.id == now.current) {
-      active = std::move(pending);
-      remember();
-    }
+    confirm(audio.status());
     pending = std::move(choice);
     last = pending;
     failed = false;
@@ -200,6 +206,8 @@ struct Player::Impl {
     audio.stop();
     if (active.id) last = active;
     pending = active = {};
+    suspended = Suspended::none;
+    manual_pause = false;
     retry_at = {};
     failed = advancing = false;
     retries = 0;
@@ -242,15 +250,53 @@ struct Player::Impl {
     } else failed = true;
   }
 
-  void update() {
-    auto now = audio.status();
+  void confirm(AudioStatus const &now) {
     if (pending.id && now.current == pending.id) {
       active = std::exchange(pending, {});
+      manual_pause = false;
       remember();
       advancing = false;
       failed = false;
     }
+  }
+
+  void disembark() {
+    if (catalog.play_on_foot || suspended != Suspended::none) return;
+    const auto now = audio.cancel_pending();
+    confirm(now);
+    pending = {};
+    advancing = false;
+    if (active.id && now.current == active.id && active.source == local) {
+      // A manual resume can still be in flight. The last command wins.
+      if (manual_pause) return;
+      checkpoint(now, true);
+      audio.pause(true);
+      suspended = Suspended::track;
+    } else {
+      // A live stream cannot be paused. Only reconnect a confirmed station,
+      // including one awaiting a retry. Never start an unconfirmed choice.
+      const bool reconnect = (active.id && active.source == network) ||
+                             retry_at != Clock::time_point{} || (retries && last.source == network);
+      stop();
+      if (reconnect) suspended = Suspended::station;
+    }
+  }
+
+  void embark() {
+    const auto previous = std::exchange(suspended, Suspended::none);
+    if (previous == Suspended::track) {
+      if (active.id && active.id == audio.status().current && !manual_pause) audio.pause(false);
+      else stop();
+    } else if (previous == Suspended::station && last.index >= 0 && last.source == network) {
+      select(network, static_cast<unsigned>(last.index));
+    }
+  }
+
+  void update() {
+    auto now = audio.status();
+    confirm(now);
     checkpoint(now);
+    if (suspended != Suspended::none) return;
     if (active.id && !now.current) {
       auto previous = std::exchange(active, {});
       if (!pending.id && (now.ended || now.failed == previous.id)) {
@@ -291,8 +337,9 @@ struct Player::Impl {
         if (requested) {
           requested = false;
           const bool first = !revision;
+          const bool idle = !watching();
           guard.unlock();
-          journal.attach();
+          journal.attach(idle);
           Catalog candidate;
           const bool valid = refresh_catalog(ini, candidate);
           // This worker is the only writer. Compare large track lists
@@ -309,9 +356,11 @@ struct Player::Impl {
             if (!save_volume && (first || candidate.volume != catalog.volume)) audio.volume(candidate.volume);
             if (save_mode) candidate.local_mode = *save_mode;
             if (save_resume) candidate.resume_local = *save_resume;
+            if (save_on_foot) candidate.play_on_foot = *save_on_foot;
             if (changed || candidate.local_mode != catalog.local_mode) shuffle_order.clear();
             catalog.local_mode = candidate.local_mode;
             catalog.resume_local = candidate.resume_local;
+            catalog.play_on_foot = candidate.play_on_foot;
             catalog.volume = candidate.volume;
             catalog.default_source = candidate.default_source;
           }
@@ -331,17 +380,29 @@ struct Player::Impl {
           guard.lock();
           if (quit) continue;
         }
-        if (active.id || pending.id || retry_at != Clock::time_point{}) {
+        if (watching()) {
           guard.unlock();
-          const bool exiting = journal.shutdown();
+          const auto event = journal.poll();
           guard.lock();
           if (quit) continue;
-          if (exiting) {
+          if (event == PlaybackEvent::shutdown) {
             stop();
             guard.unlock();
             if (logger) logger(L"radio: stopped for Journal Shutdown");
             guard.lock();
             continue;
+          }
+          const auto previous = suspended;
+          if (event == PlaybackEvent::reset && previous != Suspended::none) stop();
+          else if (event == PlaybackEvent::disembark) disembark();
+          else if (event == PlaybackEvent::embark) embark();
+          if (logger && previous != suspended) {
+            guard.unlock();
+            logger(event == PlaybackEvent::disembark ? L"radio: playback suspended on foot" :
+                   event == PlaybackEvent::embark ? L"radio: returning to vehicle" :
+                                                    L"radio: discarded suspended playback");
+            guard.lock();
+            if (quit) continue;
           }
         }
         update();
@@ -352,7 +413,7 @@ struct Player::Impl {
         failed = true;
       }
       if (quit || requested || dirty()) continue;
-      if (active.id || pending.id || retry_at != Clock::time_point{}) wake.wait_for(guard, 40ms);
+      if (watching()) wake.wait_for(guard, 40ms);
       else wake.wait(guard);
     }
   }
@@ -370,6 +431,13 @@ struct Player::Impl {
     if (op == "Last.1" || op == "Last.2") return last_index(op == "Last.1" ? network : local);
     if (op == "LocalMode") return static_cast<unsigned>(catalog.local_mode);
     if (op == "ResumeLocal") return catalog.resume_local;
+    if (op == "PlayOnFoot") return catalog.play_on_foot;
+    if (op == "ToggleOnFoot") {
+      catalog.play_on_foot = !catalog.play_on_foot;
+      save_on_foot = catalog.play_on_foot;
+      wake.notify_one();
+      return 1;
+    }
     if (op == "NextMode" || op == "ToggleResume") {
       if (op == "NextMode") {
         catalog.local_mode = static_cast<LocalMode>((static_cast<unsigned>(catalog.local_mode) + 1) % 4);
@@ -410,13 +478,14 @@ struct Player::Impl {
     const bool connecting = pending.id || retry_at != Clock::time_point{};
     auto const &selected = active.id ? active : pending.id ? pending : last;
     if (op == "Failed") return failed || config_failed;
-    if (op == "State") return connecting ? 3 : !active.id ? 0 : now.paused ? 2 : 1;
+    if (op == "State") return suspended == Suspended::station ? 2 :
+                              connecting ? 3 : !active.id ? 0 : now.paused ? 2 : 1;
     if (op == "Restart") {
       if (connecting || active.source != local || active.index < 0 || active.id != now.current) return 0;
       return select(local, static_cast<unsigned>(active.index));
     }
-    if (op == "Source") return active.id || connecting ? selected.source : 0;
-    if (op == "Index") return active.id || connecting ? selected.index : -1;
+    if (op == "Source") return watching() ? selected.source : 0;
+    if (op == "Index") return watching() ? selected.index : -1;
     if (op == "Remaining") return now.current == active.id ? now.remaining_seconds : 0;
     if (op == "Duration") return now.current == active.id ? now.duration_seconds : 0;
     if (op == "Volume") return now.volume;
@@ -428,11 +497,16 @@ struct Player::Impl {
     }
     if (op.starts_with("Now.")) {
       op.remove_prefix(4);
-      return active.id && number(op, chunk, true) ? title_chunk(active.item.title, chunk) : 0;
+      auto const &shown = suspended == Suspended::station ? last : active;
+      return shown.id && number(op, chunk, true) ? title_chunk(shown.item.title, chunk) : 0;
     }
     if (op == "Toggle") {
-      if (connecting || (active.id && active.source == network)) stop();
-      else if (active.id) audio.pause(!now.paused);
+      if (connecting || suspended == Suspended::station || (active.id && active.source == network)) stop();
+      else if (active.id) {
+        suspended = Suspended::none;
+        manual_pause = !now.paused;
+        audio.pause(manual_pause);
+      }
       else if (last.index >= 0) return select(last.source, static_cast<unsigned>(last.index));
       else return 0;
       return 1;

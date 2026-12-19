@@ -29,6 +29,9 @@ public:
   // Resume seekable local files only. Invalid or near-end positions start
   // from zero. Live stations always connect at the current broadcast.
   void play(std::wstring source, std::uint64_t id, unsigned resume_seconds = 0);
+  // On disembark, discard an unconfirmed replacement without losing the
+  // current track or racing a simultaneous successful handoff.
+  AudioStatus cancel_pending();
   void stop();
   void pause(bool paused);
   void volume(unsigned percent);

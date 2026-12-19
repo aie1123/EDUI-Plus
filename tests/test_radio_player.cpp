@@ -45,7 +45,7 @@ void test_exit(fs::path const &path) {
   std::ofstream(ini, std::ios::binary)
       << "[Radio]\nvolume=0\nlocal_mode=repeat_one\n[Radio.Folder.1]\npath="
       << reinterpret_cast<char const *>(directory.c_str()) << "\n";
-  silence(path / "A.wav", 10);
+  silence(path / "A.wav", 30);
   auto append = [&](const char *text) {
     std::ofstream out(journal, std::ios::binary | std::ios::app);
     out << text;
@@ -69,6 +69,57 @@ void test_exit(fs::path const &path) {
   append("{\"event\":\"ReceiveText\",\"Message\":\"Shutdown\",\"data\":{\"event\":\"Shutdown\"}}\n");
   std::this_thread::sleep_for(180ms);
   CHECK(player.call("State") == 1);
+  CHECK(!player.call("PlayOnFoot"));
+  for (auto event : {"LaunchSRV", "DockSRV", "LaunchFighter", "DockFighter"}) {
+    const auto record = std::string("{\"event\":\"") + event + "\"}\n";
+    append(record.c_str());
+    std::this_thread::sleep_for(150ms);
+    CHECK(player.call("State") == 1);
+  }
+  append("{\"event\":\"ReceiveText\",\"data\":{\"event\":\"Disembark\"}}\n");
+  std::this_thread::sleep_for(180ms);
+  CHECK(player.call("State") == 1);
+  append("{\"event\":\"Disemb");
+  std::this_thread::sleep_for(180ms);
+  CHECK(player.call("State") == 1);
+  append("ark\",\"SRV\":false,\"Taxi\":false}\r\n{\"event\":\"Music\",\"MusicTrack\":\"NoTrack\"}\n");
+  wait([&]{ return player.call("State") == 2; });
+  const auto remaining = player.call("Remaining");
+  append("{\"event\":\"Embark\",\"Taxi\":true}\n{\"event\":\"Disembark\",\"Taxi\":true}\n");
+  std::this_thread::sleep_for(1200ms);
+  CHECK(player.call("State") == 2 && player.call("Remaining") == remaining);
+  append("{\"event\":\"Embark\",\"SRV\":true,\"Taxi\":false}\n");
+  wait([&]{ return player.call("State") == 1; });
+  CHECK(player.call("Remaining") >= remaining-1);
+  CHECK(player.call("Toggle"));
+  wait([&]{ return player.call("State") == 2; });
+  append("{\"event\":\"Disembark\"}\n");
+  std::this_thread::sleep_for(180ms);
+  append("{\"event\":\"Embark\"}\n");
+  std::this_thread::sleep_for(180ms);
+  CHECK(player.call("State") == 2);
+  CHECK(player.call("Toggle"));
+  wait([&]{ return player.call("State") == 1; });
+  CHECK(player.call("ToggleOnFoot") && player.call("PlayOnFoot"));
+  append("{\"event\":\"Disembark\",\"SRV\":true}\n");
+  std::this_thread::sleep_for(180ms);
+  CHECK(player.call("State") == 1);
+  append("{\"event\":\"Embark\"}\n");
+  std::this_thread::sleep_for(180ms);
+  CHECK(player.call("ToggleOnFoot") && !player.call("PlayOnFoot"));
+  append("{\"event\":\"Disembark\",\"SRV\":true}\n");
+  wait([&]{ return player.call("State") == 2; });
+  append("{\"event\":\"Embark\",\"Taxi\":false,\"SRV\":false}\n");
+  wait([&]{ return player.call("State") == 1; });
+  append("{\"event\":\"Disembark\"}\n");
+  wait([&]{ return player.call("State") == 2; });
+  CHECK(player.call("Stop"));
+  append("{\"event\":\"Embark\"}\n");
+  std::this_thread::sleep_for(180ms);
+  CHECK(!player.call("State"));
+  CHECK(player.call("Play.2.0"));
+  wait([&]{ return player.call("State") == 1; });
+  std::cout << "PASS on-foot pause, resume, SRV, fighter, taxi, opt-in, manual pause and stop\n";
   append("{ \"timestamp\":\"2026-01-01T00:01:00Z\", \"event\":\"Shut");
   std::this_thread::sleep_for(180ms);
   CHECK(player.call("State") == 1);
@@ -114,6 +165,7 @@ void test_restart(fs::path const &path) {
     Player p(ini);
     load(p);
     CHECK(p.call("Default") == 2 && p.call("Last.1") == -1 && p.call("Last.2") == -1);
+    CHECK(!p.call("PlayOnFoot") && p.call("ToggleOnFoot") && p.call("PlayOnFoot"));
     CHECK(p.call("Play.2.0.1"));
     wait([&] { return p.call("State") == 1 && p.call("Duration") == 15 &&
                       p.call("Remaining") > 0 && p.call("Remaining") <= 13; });
@@ -129,6 +181,7 @@ void test_restart(fs::path const &path) {
     Player p(ini);
     load(p);
     CHECK(p.call("Volume") == 5 && p.call("Default") == 1);
+    CHECK(p.call("PlayOnFoot"));
     CHECK(p.call("Last.1") == -1 && p.call("Last.2") == 1);
     CHECK(!p.call("Source") && !p.call("Now.0") && !p.call("Remaining"));
     CHECK(p.call("Browse.2") && p.call("Play.2.1.1"));

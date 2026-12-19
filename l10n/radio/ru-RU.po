@@ -108,6 +108,11 @@ msgctxt "resume"
 msgid "RESUME LAST POSITION"
 msgstr "ПРОДОЛЖАТЬ С МЕСТА"
 
+#. Keep custom audio playing after disembarking.
+msgctxt "on_foot"
+msgid "PLAY ON FOOT"
+msgstr "СЛУШАТЬ ПЕШКОМ"
+
 msgctxt "sequential"
 msgid "IN ORDER"
 msgstr "ПО ПОРЯДКУ"
