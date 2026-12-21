@@ -356,6 +356,13 @@ void test_keyboard_messages() {
   send(VK_SPACE);
   send('2');
   send(VK_BACK);
+  state[VK_NUMLOCK] = 1;
+  CHECK(SetKeyboardState(state));
+  send(VK_NUMPAD1);
+  send(VK_NUMPAD2);
+  send(VK_NUMPAD5);
+  send(VK_RETURN);
+  send(VK_ESCAPE);
   state[VK_SHIFT] = 0x80;
   CHECK(SetKeyboardState(state));
   send('3', 2);
@@ -364,7 +371,8 @@ void test_keyboard_messages() {
   keyboard::process_window_message(message, window, now);
   CHECK(message.message == WM_NULL);
 
-  const unsigned expected[] = {'k','a','l','i',' ','2',256 + VK_BACK,'#','#','_'};
+  const unsigned expected[] = {'k','a','l','i',' ','2',256 + VK_BACK,
+                               '1','2','5',256 + VK_RETURN,256 + VK_ESCAPE,'#','#','_'};
   for (auto code : expected) {
     CHECK(keyboard::read_index != keyboard::write_index);
     CHECK(keyboard::pending[keyboard::read_index] == code);

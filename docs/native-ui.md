@@ -82,6 +82,12 @@ this.searchButton.addEventListener(ButtonEvent.SELECT,this.onSearchButtonSelect)
 
 实测时先找当前交易方向下可见的商品，确认原生筛选不会隐藏它。日志中 `market: loaded local commodity aliases` 表示已读到名称对，`market: English commodity alias matched` 表示至少一次别名匹配。列表和焦点需在游戏里核对。
 
+### 商品市场的数量输入
+
+[数量编辑器](../src/features/quantity_input/quantity_editor.as.inc)只绑定普通商品交易弹窗的 `GeneralBuySellData.stockStepper`。弹窗锁定焦点后调用 `focusQuantity()`。商品行的 `waitForSelectAnimation` 设为 `false`，让原生输入管理器在选中动画期间也能收到空格松开事件。按住空格产生的重复事件不会启动编辑。
+
+编辑时暂时禁用交易按钮。按 Enter 后先按当前上下限校验，再写入 `stockStepper.current`，由游戏刷新总价。Esc、失焦或切换商品时丢弃草稿并释放输入。修改后用[数量输入回放](../tests/test_quantity.mjs)检查快速松键、长按、鼠标点击和交易确认，再在游戏中验证首次打开弹窗时按一次空格即可编辑。
+
 <a id="radio"></a>
 
 ### 4 号面板的电台和本地音乐

@@ -19,7 +19,8 @@ def main():
         market = panel / "verified_market_list.as"
         check_labels(nav.read_text(encoding="utf-8"), locale, market=False)
         check_labels(content.read_text(encoding="utf-8"), locale, market=True)
-        for suite, path in (("test_search.mjs", nav), ("test_market.mjs", market)):
+        for suite, path in (("test_search.mjs", nav), ("test_market.mjs", market),
+                            ("test_quantity.mjs", content)):
             subprocess.run(["node", ROOT / "tests" / suite, path], check=True, stdout=subprocess.DEVNULL)
         print(f"PASS {locale} navigation and market readback")
 

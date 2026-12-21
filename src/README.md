@@ -10,6 +10,7 @@
 | [scaleform](scaleform/) | Game version checks, Scaleform resource lookup, and in-memory panel reconstruction |
 | [features/navigation_search](features/navigation_search/) | Navigation search, keyboard input, controller support, and focus management |
 | [features/market_search](features/market_search/) | BUY and SELL list filtering, search controls, and English aliases for localized commodities |
+| [features/quantity_input](features/quantity_input/) | Native integer editor for explicitly registered quantity controls |
 | [features/radio](features/radio/) | Panel 4 playlist, Home player, station and file catalog, and Windows audio playback |
 
 ## Where to change Navigation search
@@ -22,6 +23,14 @@
 
 - [patch_market.py](../tools/patch_market.py) registers the control below FILTERS. [market_search.as.inc](features/market_search/market_search.as.inc) manages the editor and [market_list.as.inc](features/market_search/market_list.as.inc) filters BUY or SELL rows without changing their IDs.
 - [market_aliases.cpp](features/market_search/market_aliases.cpp) reads local commodity pairs for English queries on translated lists. Keep matching scoped to rows the game supplies.
+
+## Trade quantities
+
+[quantity_editor.as.inc](features/quantity_input/quantity_editor.as.inc) registers one integer stepper per host. The market opts in only `GeneralBuySellData.stockStepper`. The editor uses the existing input bridge while the search field is inactive. The draft stays separate from the stepper until the player applies it. The game still calculates totals, checks funds and owns the transaction.
+
+The market sets `waitForSelectAnimation` to false on `MarketItem` so releasing Space during the row animation still clears the native pressed state. Each trade popup focuses its stepper once. [The input replay](../tests/test_quantity.mjs) checks quick releases and real repeats against the exported input manager. Keep the transaction button's original selection behavior.
+
+For another popup, verify its change events and commit behavior first. Register its specific control, provide a `canEditQuantity()` check and cancel edits when the data or view changes. The market comparison selector indexes locations. Carrier management sends live updates and panel 4 transfers use separate controls.
 
 ## Panel 4 radio and music
 

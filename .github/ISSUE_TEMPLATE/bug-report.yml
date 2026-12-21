@@ -1,5 +1,5 @@
 name: Player test report / 玩家测试反馈
-description: Report an issue with search, radio or local music / 反馈搜索、电台或本地音乐问题
+description: Report an issue with search, trade quantities, radio or local music / 反馈搜索、交易数量、电台或本地音乐问题
 title: "[Test report] "
 body:
   - type: markdown
@@ -11,7 +11,7 @@ body:
     id: version
     attributes:
       label: EDUI-Plus version / 插件版本
-      placeholder: 0.4.2
+      placeholder: 0.4.3
     validations:
       required: true
   - type: input
@@ -61,7 +61,7 @@ body:
     id: steps
     attributes:
       label: Reproduction steps / 复现步骤
-      placeholder: Steps to reproduce the issue
+      placeholder: For quantity issues, include BUY or SELL, the amount, the limit and the keys pressed. / 数量输入问题请注明买入或卖出、输入值、上限和按键顺序。
     validations:
       required: true
   - type: textarea

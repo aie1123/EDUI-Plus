@@ -48,18 +48,26 @@ def main():
         checked(movie[:4] == original[:4] and split_abc(movie) == (before, after, b""),
                 "unexpected non-ABC market modification")
         body = movie[8:] + trailer
-        cfx = b"CFX" + movie[3:8] + zopfli.zlib.compress(body, numiterations=8)
-        checked(len(cfx) <= len(stock) and zlib.decompress(cfx[8:]) == body, "bad market CFX or too large")
+        # The market contains both assets and script data with distinct compression
+        # characteristics. Let Zopfli choose more than its default 15 blocks.
+        cfx = b"CFX" + movie[3:8] + zopfli.zlib.compress(body, numiterations=8, blocksplittingmax=0)
+        checked(len(cfx) <= len(stock) and zlib.decompress(cfx[8:]) == body,
+                f"bad market CFX or too large ({len(cfx)}/{len(stock)})")
         final = work / "packed.gfx"
         final.write_bytes(cfx)
         verify = work / "verify"
-        ffdec("-selectclass", CLASSES, "-export", "script", verify, final)
+        # Replay the game's real key repeat handling without reimporting it.
+        ffdec("-selectclass", CLASSES + ",core.input.InputManager", "-export", "script", verify, final)
         content = (verify / "scripts" / CONTENT).read_text(encoding="utf-8")
         check_labels(content, args.locale, market=True)
         market = (verify / "scripts" / MARKET).read_text(encoding="utf-8")
         skin = (verify / "scripts" / SKIN).read_text(encoding="utf-8")
+        manager = (verify / "scripts/core/input/InputManager.as").read_text(encoding="utf-8")
         for token in ("id=\"searchButton\"", "icons.Search_16px", "onSearchButtonSelect",
                       "TextInputBegin", "EDUI-Plus.Search.Read", "EDUI-Plus.Search.MarketRefresh", "purpleButtonStyle",
+                      "trade.stockStepper", "trade.buySellButton", "this.quantityStep.current = amount",
+                      "this.guardQuantityConfirm", "this.quantityFrame", "this.validQuantity()", "this.focusQuantity();",
+                      'StyleManager.instance.setStyle(MarketItem,"waitForSelectAnimation",false)',
                       "MarketStates.MARKET_STATE_BUYFROM", "MarketStates.MARKET_STATE_SELLTO"):
             checked(token in content, f"missing market control after compilation: {token}")
         for token in ("this._buyDataProvider", "this._sellDataProvider", "EDUI-Plus.Search.MarketMatch.",
@@ -72,6 +80,7 @@ def main():
         (out / "EDUI-Plus_market.cfx").write_bytes(cfx)
         (out / "verified_market_content.as").write_text(content, encoding="utf-8")
         (out / "verified_market_list.as").write_text(market, encoding="utf-8")
+        (out / "verified_market_input.as").write_text(manager, encoding="utf-8")
         write_delta(out / "market_delta.h", stock[:8] + original[8:], cfx[:8] + body)
         print(f"Verified market CFX v{cfx[3]}, {len(cfx)}/{len(stock)} bytes, trailer {len(trailer)}")
 

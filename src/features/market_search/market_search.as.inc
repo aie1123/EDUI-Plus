@@ -1,3 +1,8 @@
+      private function canEditQuantity() : Boolean
+      {
+         return !this._searchEditing && !this._isBartender && UIModes.getCurrentMode() == UIModes.UI_MODE_REGULAR;
+      }
+
       private function onSearchButtonSelect(event:ButtonEvent) : void
       {
          if(this._searching)

@@ -34,6 +34,7 @@ foreach ($lang in 'en-GB','fr-FR','de-DE','ru-RU','es-ES','pt-BR','zh-CN') {
     if ($lang -ne 'en-GB') { $base = Join-Path $base $lang }
     node tests/test_search.mjs "$base\verified.as"
     node tests/test_market.mjs "$base\verified_market_list.as"
+    node tests/test_quantity.mjs "$base\verified_market_content.as"
     node tests/test_radio_home.mjs "build\native-package\locales\$lang\radio\verified_home.as"
     node tests/test_radio_playlist.mjs "build\native-package\locales\$lang\radio\verified_playlist.as"
 }
@@ -87,6 +88,7 @@ Acceptance requires the following checks in the game.
 6. Switch between GalNet, a live station and a local track on panel 4. Check focus, volume, playback controls and titles on both PLAYLIST and HOME. Verify that only one source plays at a time.
 7. Play a local track. Check restart, the resume toggle, all four modes and volume. Close the panel to verify uninterrupted playback. Stop the track and listen for game music returning.
 8. Quit with a track playing. Check for a clean stop and inspect the shutdown and mute-release messages. Reopen the game and check the last selection and preferences before starting audio again.
+9. In both BUY and SELL, tap Space on a commodity and release it promptly. The dialog should focus the quantity. Press Space once without touching the mouse or arrows and type an amount. Repeat with a held selection key, a different item and a reopened dialog. The first press must open the dialog only. Check mouse entry, an empty edit, an over-limit edit and Esc. Enter must only set the quantity. Compare the total with the same amount set by arrows. Verify the search query survives closing the popup and that the controller can still adjust quantities. No purchase or sale is required.
 
 ## Offline preview
 

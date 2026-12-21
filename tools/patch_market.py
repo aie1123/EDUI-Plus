@@ -1,4 +1,4 @@
-"""Register and wire a search control in the reviewed station market movie."""
+"""Register market search and opt the regular trade popup into numeric entry."""
 from pathlib import Path
 import re
 
@@ -7,6 +7,7 @@ CONTENT = Path("components/Content.as")
 MARKET = Path("components/MarketItemsContainer.as")
 SKIN = Path("elite/skins/InputFieldSkin.as")
 FEATURE = ROOT / "src/features/market_search"
+QUANTITY = ROOT / "src/features/quantity_input/quantity_editor.as.inc"
 
 
 def replace(code, old, new):
@@ -22,12 +23,12 @@ def patch_content(code):
 
     for anchor, imports in {
         "core.applications.UIApplication": ("core.MovieGlobals",),
-        "core.components.Label": ("core.components.InputField",),
+        "core.components.Label": ("core.components.InputField", "core.components.NumericStepper"),
         "core.events.ButtonInputEvent": ("core.events.InputFieldEvent",),
         "core.input.InputButton": ("core.input.InputManager",),
         "flash.events.Event": (
             "elite.skins.InputFieldSkin", "flash.events.KeyboardEvent",
-            "flash.events.TextEvent", "flash.ui.Keyboard",
+            "flash.events.TextEvent", "flash.ui.Keyboard", "flash.events.MouseEvent",
         ),
     }.items():
         statement = f"   import {anchor};"
@@ -60,7 +61,10 @@ def patch_content(code):
                             <HBox id="searchKeys" width="100%" height="42" style.spacing="3"/>
                             <MarketItemsContainer id="marketContainer"/>
                         </VBox>''')
-    edit('         this.buySellPopup = new BuySellPopup();', '''         this.searchRow.includeInLayoutAndVisible = false;
+    # Waiting for the item selection animation disables the native input
+    # manager and loses a quick Space release. Keep the animation nonblocking.
+    edit('         this.buySellPopup = new BuySellPopup();', '''         StyleManager.instance.setStyle(MarketItem,"waitForSelectAnimation",false);
+         this.searchRow.includeInLayoutAndVisible = false;
          this.searchKeys.includeInLayoutAndVisible = false;
          this.searchKeys.wrapFocus = true;
          this.createSearchKeys();
@@ -101,7 +105,7 @@ def patch_content(code):
          if(this.isSearchBack(input.buttonID))""")
     edit("      private function tintBlackMarket() : void",
          (FEATURE / "market_search.as.inc").read_text(encoding="utf-8") + "\n" +
-         editor + "      private function tintBlackMarket() : void")
+         editor + QUANTITY.read_text(encoding="utf-8") + "\n      private function tintBlackMarket() : void")
     edit("         var _loc3_:ButtonInputEvent = param1 as ButtonInputEvent;",
          """         if(this.handleMarketSearchInput(param1,param2))
          {
@@ -134,6 +138,26 @@ def patch_content(code):
     for method in ("showSellBuyPopup(param1:Object)", "showFiltersPopup()", "showCompareMarketsPopup()"):
         anchor = f"      public function {method} : void\n      {{"
         edit(anchor, anchor + "\n         this.finishSearchEditing(false);\n         this.searchKeys.includeInLayoutAndVisible = false;")
+    # Only this instance represents tonnes. Comparison steppers are indexes and
+    # carrier management has separate price/stock actions on every change.
+    edit("         this.buySellPopup.setData(param1);", """         this.endQuantity(false);
+         this.buySellPopup.setData(param1);
+         if(UIModes.getCurrentMode() == UIModes.UI_MODE_REGULAR && !this._isBartender)
+         {
+            var trade:GeneralBuySellData = this.buySellPopup.generalBuySellData;
+            this.bindQuantity(trade,trade.stockStepper,trade.buySellButton,this.buySellPopup);
+         }""")
+    anchor = "         FocusManager.instance.lockFocus(this.buySellPopup);"
+    edit(anchor, anchor + "\n         this.focusQuantity();")
+    for method in ("hideBuySellPopup()", "showFiltersPopup()", "showCompareMarketsPopup()",
+                   "setUIMode(param1:uint)", "setBartender(param1:Boolean)",
+                   "setBlackMarket(param1:Boolean, param2:Boolean, param3:Boolean)"):
+        anchor = f"      public function {method} : void\n      {{"
+        edit(anchor, anchor + "\n         this.endQuantity(false);")
+    edit("            this.closeSearch(false);\n            visible = false;",
+         "            this.endQuantity(false);\n            this.closeSearch(false);\n            visible = false;")
+    edit("      private function onHideComplete() : void\n      {",
+         "      private function onHideComplete() : void\n      {\n         this.endQuantity(false);")
     return code
 
 

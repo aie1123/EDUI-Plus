@@ -1,17 +1,23 @@
 # EDUI-Plus
 
-[English](README.md) · **[直接下载最新版 EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/latest/download/EDUI-Plus.dll)** · [v0.4.2 Hotfix 更新说明](https://github.com/aie1123/EDUI-Plus/releases/tag/v0.4.2) · [安装指南](#玩家下载与安装) · [电台设置](#4-号面板的电台和音乐) · [反馈问题](https://github.com/aie1123/EDUI-Plus/issues/new/choose)
+[English](README.md) · **[直接下载最新版 EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/latest/download/EDUI-Plus.dll)** · [v0.4.3 更新说明](https://github.com/aie1123/EDUI-Plus/releases/tag/v0.4.3) · [安装指南](#玩家下载与安装) · [电台设置](#4-号面板的电台和音乐) · [反馈问题](https://github.com/aie1123/EDUI-Plus/issues/new/choose)
 
 **EDUI-Plus 是一款开发中的《Elite Dangerous: Odyssey》界面自定义与增强模组。** 新控件沿用游戏原生样式和焦点操作。
 
+- **商品市场**。在空间站买卖商品时可[直接输入交易数量](#直接输入交易数量)。支持搜索当前 BUY 或 SELL 列表，也支持黑市出售页面的搜索。
 - **4 号面板 → 播放列表**。在 GalNet 新闻、6 个预置电台、自定义 HTTPS 直播流和本地 MP3、WAV 音乐之间切换。
 - **1 号面板 → 导航**。在当前地点列表中按名称搜索，保留已选的分类筛选。
-- **商品市场**。搜索当前 BUY 或 SELL 列表，也支持黑市出售页面。
 
 > [!IMPORTANT]
-> **必须先安装 [edloader](https://github.com/arturbac/edloader/releases)。** 玩家只需下载 [EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/download/v0.4.2/EDUI-Plus.dll)。ED-UP、edworld、EDBF、ReShade 和开发工具 EDUI-Probe 均为可选项。
+> **必须先安装 [edloader](https://github.com/arturbac/edloader/releases)。** 玩家只需下载 [EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/download/v0.4.3/EDUI-Plus.dll)。ED-UP、edworld、EDBF、ReShade 和开发工具 EDUI-Probe 均为可选项。
 
 ## 游戏内效果图
+
+### 商品市场 · 数量输入
+
+按一次**空格**或点击数量栏，即可输入吨数。图中最多可购买 **12 吨**，刚输入的 **6 吨**还在编辑中。按 **Enter** 更新总价，核对后选择 **BUY** 完成购买。
+
+![购买 The Waters of Shintara 时，数量栏已输入 6，右侧显示上限 12 吨](docs/images/commodity-market-quantity.png)
 
 ### 4 号面板 · 电台与音乐
 
@@ -41,7 +47,7 @@
 
 适用于 Windows x64 平面(屏幕)模式。电台功能已在《奥德赛》**4.5.0.2（r337764/r0）** 和 **edloader 1.4.0** 上实测。请通过启动器将游戏更新到最新版本。VR 尚未验证。
 
-**已有 EDUI-Plus 的玩家**可退出游戏，替换 `plugins\EDUI-Plus.dll`，保留 `edloader.txt`、个人配置和播放历史。[查看 v0.4.2 更新说明](docs/release-0.4.2.md)。
+**已有 EDUI-Plus 的玩家**可退出游戏，替换 `plugins\EDUI-Plus.dll`，保留 `edloader.txt`、个人配置和播放历史。[查看 v0.4.3 更新说明](docs/release-0.4.3.md)。
 
 1. **先安装 edloader。** 从 [edloader Releases](https://github.com/arturbac/edloader/releases) 下载，并参照 [edloader 安装指南](https://github.com/arturbac/edloader/blob/main/doc/users.md#install) 配置。若已有正常工作的 edloader，请保留现有设置。不要覆盖其他模组正在使用的 `d3d11.dll`。
 2. 打开 [Releases](https://github.com/aie1123/EDUI-Plus/releases)，找到最新提供 DLL 的版本，在 **Assets** 中下载 **`EDUI-Plus.dll`**。玩家无需下载 Source code 压缩包。
@@ -93,6 +99,12 @@ language = auto
 打开空间站的 **COMMODITIES MARKET** 或 **BLACK MARKET**，选择 **FILTERS** 下方的 **SEARCH**。输入商品名称即可筛选当前 **BUY** 或 **SELL** 列表。切换 BUY 和 SELL 时会将当前搜索词用于另一侧列表。选中结果仍会调用游戏原本的商品详情和市场操作。再次按搜索按钮可清空搜索。航母管理列表当前不在支持范围内。
 
 在**汉化市场**中输入 `POWER GEN` 搜“发电机组”，或输入 `HYDROGEN` 搜“氢燃料”。插件打开搜索框时读取本机 `Market.json` 中的商品名称对，配合英文商品标识在内存中匹配。结果只来自当前列表。部分商品的英文名与内部标识不同，别名可能不全。
+
+### 直接输入交易数量
+
+选中商品后，BUY 或 SELL 弹窗会默认聚焦数量栏。按一次**空格**（默认绑定）或点击左右箭头中间的数字，即可输入数量，无需先按 A/D。用主键盘或数字小键盘输入整数，第一位会替换选中的原数量。**Enter** 应用数量并返回箭头，**Esc** 放弃修改。输入为空或超出上限时，编辑框会保留，方便修正。
+
+核对总价后，再按原有的 **BUY** 或 **SELL** 成交。左右键和手柄仍可调节数量。航母管理、货物转移和市场比价保留原操作。
 
 ## 4 号面板的电台和音乐
 
@@ -193,7 +205,7 @@ enabled = 0
 
 ## 后续路线
 
-[v0.4.2 Hotfix](docs/release-0.4.2.md) 修复了播放列表的焦点移动问题，加入步行播放选项和播放模式图标。后续计划探索改造**恒星系统地图（System Map）中的 Orrery View**，保留当前恒星系统的轨道视图和操作方式。
+[v0.4.3](docs/release-0.4.3.md) 支持在空间站商品市场直接输入买卖数量。后续计划探索改造**恒星系统地图（System Map）中的 Orrery View**，保留当前恒星系统的轨道视图和操作方式。
 
 ## 发布形式
 

@@ -22,6 +22,10 @@ A location in the current list whose displayed name contains the query. Matching
 
 BUY and SELL are separate lists in the station Commodities Market. The Black Market uses the same resource in sell-only mode. A query filters existing rows on the active side. An English alias can match a translated commodity using the game's current `Market.json`. The original row determines the transaction.
 
+## Trade quantity
+
+The number of tonnes selected in the station market's BUY or SELL dialog. While the player types, the field holds a draft. Enter applies a valid draft to the game's quantity control and updates the total. Esc discards it. Only the original BUY or SELL button completes the trade.
+
 ## Panel 4
 
 HOME and PLAYLIST are two views of the same cockpit resource. HOME shows the active title and transport controls. The waveform tab opens PLAYLIST, where a pilot can browse sources, change volume or configure local playback.

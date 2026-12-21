@@ -1,17 +1,23 @@
 # EDUI-Plus
 
-[简体中文](README.zh-CN.md) · **[Download the latest EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/latest/download/EDUI-Plus.dll)** · [v0.4.2 Hotfix notes](https://github.com/aie1123/EDUI-Plus/releases/tag/v0.4.2) · [Installation](#installation) · [Radio setup](#panel-4-radio-and-music) · [Report an issue](https://github.com/aie1123/EDUI-Plus/issues/new/choose)
+[简体中文](README.zh-CN.md) · **[Download the latest EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/latest/download/EDUI-Plus.dll)** · [v0.4.3 release notes](https://github.com/aie1123/EDUI-Plus/releases/tag/v0.4.3) · [Installation](#installation) · [Radio setup](#panel-4-radio-and-music) · [Report an issue](https://github.com/aie1123/EDUI-Plus/issues/new/choose)
 
 **EDUI-Plus is a UI customization and enhancement mod for Elite Dangerous: Odyssey, currently in development.** It uses the game's native controls and focus navigation.
 
+- **Commodities Market** lets you [type an exact quantity](#type-a-quantity) when buying or selling at a station. You can also search the active BUY or SELL list, including Black Market sales.
 - **Panel 4 → Playlist** adds six live stations, custom HTTPS streams and local MP3/WAV playback alongside GalNet News.
 - **Panel 1 → Navigation** searches destinations within the current list and category filters.
-- **Commodities Market** searches the active BUY or SELL list, including Black Market sales.
 
 > [!IMPORTANT]
-> **Install [edloader](https://github.com/arturbac/edloader/releases) first.** Download only [EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/download/v0.4.2/EDUI-Plus.dll). ED-UP, edworld, EDBF, ReShade and the developer Probe are optional.
+> **Install [edloader](https://github.com/arturbac/edloader/releases) first.** Download only [EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/download/v0.4.3/EDUI-Plus.dll). ED-UP, edworld, EDBF, ReShade and the developer Probe are optional.
 
 ## In-game screenshots
+
+### Commodities Market · Quantity entry
+
+Press **Space** once or click the quantity, then type how many tonnes you want. The screenshot shows a draft of **6 tonnes** with a limit of **12**. Press **Enter** to update the total, then select **BUY** to complete the purchase.
+
+![BUY COMMODITY dialog with 6 entered in the quantity field for The Waters of Shintara and a limit of 12 tonnes](docs/images/commodity-market-quantity.png)
 
 ### Panel 4 · Radio and music
 
@@ -43,7 +49,7 @@ Captured in Odyssey 4.5.0.1 with EDUI-Plus 0.3.13.
 
 Windows x64, flat-screen mode. The radio features were tested in **Odyssey 4.5.0.2 (r337764/r0)** with **edloader 1.4.0**. Keep Odyssey up to date through your launcher. VR is untested.
 
-**Already using EDUI-Plus?** Close the game and replace the existing `plugins\EDUI-Plus.dll`. Keep `edloader.txt`, your configuration and playback history. See [what changed in v0.4.2](docs/release-0.4.2.md).
+**Already using EDUI-Plus?** Close the game and replace the existing `plugins\EDUI-Plus.dll`. Keep `edloader.txt`, your configuration and playback history. See [what changed in v0.4.3](docs/release-0.4.3.md).
 
 1. Close the game. Install [edloader from its releases](https://github.com/arturbac/edloader/releases) using the [edloader installation guide](https://github.com/arturbac/edloader/blob/main/doc/users.md#install). If edloader works already, keep your setup. Avoid overwriting another mod's `d3d11.dll`.
 2. Open [Releases](https://github.com/aie1123/EDUI-Plus/releases) and download **`EDUI-Plus.dll`** from **Assets** on the newest release that includes it. GitHub's **Source code** archives are for developers.
@@ -95,6 +101,12 @@ The optional [EDUI-Probe developer tool](src/probe/README.md) can run alongside 
 Open **Commodities Market** or **Black Market** and focus **SEARCH** below **FILTERS**. Enter a commodity name to filter the currently selected **BUY** or **SELL** list. Switching between BUY and SELL applies the same query to that side's list. Select a result to view it with the game's regular market actions. Use the search button again to clear the query. Carrier management lists are not part of the current market search.
 
 **Localized markets** · Try `POWER GEN` for Power Generators or `HYDROGEN` for Hydrogen Fuel. EDUI-Plus uses English commodity symbols and reads name pairs from the local `Market.json` when you open SEARCH. It keeps these aliases in memory. Only current game rows are filtered. Some English names differ from the commodity symbol, so coverage varies.
+
+### Type a quantity
+
+The station market's BUY or SELL dialog opens with the quantity selected. Press **Space** once with default bindings or click the number between the arrows. Type a whole number using the keyboard or numpad. The first digit replaces the selected quantity. **Enter** applies the quantity and returns to the arrows. **Esc** discards the edit. An empty or out-of-range value stays in the editor for correction.
+
+Review the total before pressing **BUY** or **SELL** to trade. The original left and right controls still work. Carrier management, cargo transfers and comparison lists keep their original controls.
 
 ## Panel 4 radio and music
 
@@ -203,13 +215,13 @@ This is an unofficial mod, unaffiliated with Frontier Developments. Review the [
 
 ## Roadmap
 
-[v0.4.2 Hotfix](docs/release-0.4.2.md) fixes playlist focus and adds playback mode icons and an option to keep listening on foot. The next design under consideration is a redesign of **System Map → Orrery View** for the current star system.
+[v0.4.3](docs/release-0.4.3.md) adds direct quantity entry to the station market. A redesign of **System Map → Orrery View** for the current star system is under consideration.
 
 ## Project map
 
 | Path | Purpose |
 | --- | --- |
-| [src](src/) | [Plugin architecture](src/README.md), [Navigation search](src/features/navigation_search/), market search and [radio](src/features/radio/) |
+| [src](src/) | [Plugin architecture](src/README.md), [Navigation search](src/features/navigation_search/), [market search](src/features/market_search/), [quantity entry](src/features/quantity_input/) and [radio](src/features/radio/) |
 | [tools](tools/) | Build the native panels and check the game's Navigation events |
 | [l10n](l10n/) | Gettext catalogs and translation checks |
 | [src/probe](src/probe/) | Optional developer DLL, standalone build and joint testing |
