@@ -17,20 +17,22 @@
 
 - **Button placement and event registration** live in [patch_scaleform.py](../tools/patch_scaleform.py). It applies the changes to a local export of the game's panel and input skin.
 - **Search behavior** lives in [search_panel.as.inc](features/navigation_search/search_panel.as.inc). The ActionScript handles opening and closing the field, text editing, name matching, the controller character row, and focus.
-- **Windows input** lives in [search_keyboard.cpp](features/navigation_search/search_keyboard.cpp). The native code and ActionScript communicate through the `EDUI-Plus.Search.*` requests. Keep the request names in sync.
+- **Windows input** lives in [search_keyboard.cpp](features/navigation_search/search_keyboard.cpp). The native code and ActionScript communicate through the `EDUI-Plus.Search.*` requests. Use `OpenQuery` for search with Ctrl+V and `Open` for numeric entry. Keep the request names in sync.
 
 ## Where to change market search
 
-- [patch_market.py](../tools/patch_market.py) registers the control below FILTERS. [market_search.as.inc](features/market_search/market_search.as.inc) manages the editor and [market_list.as.inc](features/market_search/market_list.as.inc) filters BUY or SELL rows without changing their IDs.
+- [patch_market.py](../tools/patch_market.py) registers the control below FILTERS. [market_search.as.inc](features/market_search/market_search.as.inc) manages the editor and [market_list.as.inc](features/market_search/market_list.as.inc) filters station BUY and SELL rows and the combined Fleet Carrier MANAGE list without changing their IDs.
 - [market_aliases.cpp](features/market_search/market_aliases.cpp) reads local commodity pairs for English queries on translated lists. Keep matching scoped to rows the game supplies.
 
 ## Trade quantities
 
-[quantity_editor.as.inc](features/quantity_input/quantity_editor.as.inc) registers one integer stepper per host. The market opts in only `GeneralBuySellData.stockStepper`. The editor uses the existing input bridge while the search field is inactive. The draft stays separate from the stepper until the player applies it. The game still calculates totals, checks funds and owns the transaction.
+In [Fleet Carrier Market](../docs/fleet-carrier-market.md), `FleetCarrierBuySellData` exposes `buySellPriceStepper` for both sides and `minMaxStockStepper` for BUY. Accepting an edit updates the preview. The original Apply button submits the order.
 
-The market sets `waitForSelectAnimation` to false on `MarketItem` so releasing Space during the row animation still clears the native pressed state. Each trade popup focuses its stepper once. [The input replay](../tests/test_quantity.mjs) checks quick releases and real repeats against the exported input manager. Keep the transaction button's original selection behavior.
+[quantity_editor.as.inc](features/quantity_input/quantity_editor.as.inc) binds an editor to each supported integer stepper. The station trade dialog uses `GeneralBuySellData.stockStepper`. The editor uses the existing input bridge while the search field is inactive. The draft stays separate from the stepper until the player applies it. The game still calculates totals, checks funds and owns the transaction.
 
-For another popup, verify its change events and commit behavior first. Register its specific control, provide a `canEditQuantity()` check and cancel edits when the data or view changes. The market comparison selector indexes locations. Carrier management sends live updates and panel 4 transfers use separate controls.
+The market sets `waitForSelectAnimation` to false on `MarketItem` so releasing Space during the row animation still clears the native pressed state. The station trade popup focuses its quantity stepper once per opening. [The input replay](../tests/test_quantity.mjs) checks quick releases and real repeats against the exported input manager. Keep the transaction button's original selection behavior.
+
+For another popup, verify its change events and commit behavior first. Register its specific control, provide a `canEditQuantity(step)` check and cancel edits when the data or view changes. The market comparison selector indexes locations. Carrier management sends live updates and panel 4 transfers use separate controls.
 
 ## Panel 4 radio and music
 

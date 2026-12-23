@@ -15,6 +15,15 @@
 
       private function activeSearchSource() : ArrayCollection
       {
+         // SetCarrierMarketData feeds the BUY provider, including sell orders.
+         if(UIModes.getCurrentMode() == UIModes.UI_MODE_MANAGE_CARRIER)
+         {
+            return this._state == MarketStates.MARKET_STATE_MANAGE && !this._isBartender ? this._buyDataProvider : null;
+         }
+         if(UIModes.getCurrentMode() != UIModes.UI_MODE_REGULAR)
+         {
+            return null;
+         }
          if(this._state == MarketStates.MARKET_STATE_BUYFROM)
          {
             return this._buyDataProvider;
@@ -28,8 +37,7 @@
 
       private function bindMarketSearch(source:ArrayCollection) : void
       {
-         if(this._searchQuery == "" || source != this.activeSearchSource() ||
-            UIModes.getCurrentMode() != UIModes.UI_MODE_REGULAR)
+         if(this._searchQuery == "" || source != this.activeSearchSource())
          {
             this.marketList.setDataProvider(source);
             this._hasSearchResults = focusable = source.length > 1;

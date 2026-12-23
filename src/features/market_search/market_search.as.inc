@@ -1,6 +1,52 @@
-      private function canEditQuantity() : Boolean
+      private var carrierOrder:Object;
+
+      private function focusQuantity() : void
       {
-         return !this._searchEditing && !this._isBartender && UIModes.getCurrentMode() == UIModes.UI_MODE_REGULAR;
+         // Station trades start on the arrows. Keep the native carrier toggle and side selection.
+         if(UIModes.getCurrentMode() == UIModes.UI_MODE_REGULAR)
+         {
+            var step:NumericStepper = this.buySellPopup.generalBuySellData.stockStepper;
+            if(step && step.handleInputFunc == this.quantityInput && this.canEditQuantity(step) && step.stage && step.visible)
+            {
+               FocusManager.instance.setFocus(step,"button");
+            }
+         }
+      }
+
+      private function cancelCarrierQuantity(event:Event) : void
+      {
+         // Release the old field before native code swaps its context and visibility.
+         this.endQuantity(false,false);
+      }
+
+      private function canEditQuantity(step:NumericStepper) : Boolean
+      {
+         if(this._searchEditing || this._isBartender || !step.enabled || !step.focusable || step.decimalPlaces != 0)
+         {
+            return false;
+         }
+         if(UIModes.getCurrentMode() == UIModes.UI_MODE_REGULAR)
+         {
+            return step == this.buySellPopup.generalBuySellData.stockStepper;
+         }
+         var carrier:FleetCarrierBuySellData = this.buySellPopup.carrierBuySellData;
+         if(UIModes.getCurrentMode() != UIModes.UI_MODE_MANAGE_CARRIER || !this.carrierOrder ||
+            !carrier.buySellToggle.toggled || !carrier.controlsContainer.visible || !carrier.controlsContainer.focusable)
+         {
+            return false;
+         }
+         var side:int = carrier.buySellGroup.selectedIndex;
+         var order:Object = side == 0 ? this.carrierOrder.buyData : this.carrierOrder.sellData;
+         if(!order || (side != 0 && side != 1))
+         {
+            return false;
+         }
+         if(step == carrier.buySellPriceStepper)
+         {
+            return order.priceContext != null;
+         }
+         // The game hides the minimum stock stepper on SELL. Stock there is a label.
+         return side == 0 && step == carrier.minMaxStockStepper && order.stockContext != null;
       }
 
       private function onSearchButtonSelect(event:ButtonEvent) : void

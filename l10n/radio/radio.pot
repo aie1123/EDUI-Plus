@@ -18,7 +18,7 @@ msgstr ""
 
 #. Stations selected by the player.
 msgctxt "network"
-msgid "INTERNET RADIO"
+msgid "GALACTIC RADIO"
 msgstr ""
 
 #. Music files from local folders.

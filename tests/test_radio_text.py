@@ -31,6 +31,10 @@ class RadioTextTests(unittest.TestCase):
         self.assertEqual(radio.radio_labels("zh-CN")["now"], "定位当前播放")
         self.assertEqual(radio.radio_labels("zh-CN")["on_foot"], "步行时继续播放")
 
+    def test_galactic_radio_keeps_network_source(self):
+        self.assertEqual(radio.radio_labels("en-GB")["network"], "GALACTIC RADIO")
+        self.assertEqual(radio.radio_labels("zh-CN")["network"], "银河电台")
+
     def test_reject_unknown_locale(self):
         with self.assertRaises(ValueError):
             radio.radio_labels("../en-GB")

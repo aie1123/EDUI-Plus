@@ -32,7 +32,7 @@ HOME and PLAYLIST are two views of the same cockpit resource. HOME shows the act
 
 ## Source and selection
 
-GalNet News is the game's own player. Internet Radio and Local Music are the two custom sources. The source highlighted for browsing can differ from the audio currently playing. Highlighting a row never starts playback. A successful play request updates history only once playback is confirmed.
+GalNet News is the game's own player. Galactic Radio (formerly Internet Radio) and Local Music are the two custom sources. Galactic Radio keeps the `network` configuration value. The source highlighted for browsing can differ from the audio currently playing. Highlighting a row never starts playback. A successful play request updates history only once playback is confirmed.
 
 ## Live stream and local track
 

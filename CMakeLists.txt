@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project("EDUI-Plus" VERSION 0.4.3 LANGUAGES C CXX RC)
+project("EDUI-Plus" VERSION 0.4.4 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -81,6 +81,7 @@ set(plugin_sources
   src/features/navigation_search/search_panel.as.inc
   src/features/market_search/market_search.as.inc
   src/features/market_search/market_list.as.inc
+  src/features/quantity_input/quantity_editor.as.inc
   src/features/market_search/market_aliases.h
   src/features/market_search/market_aliases.cpp
   src/features/radio/radio_home.as.inc
@@ -88,6 +89,7 @@ set(plugin_sources
 )
 set_source_files_properties(src/plugin/EDUI-Plus.rc.in src/features/navigation_search/search_panel.as.inc
   src/features/market_search/market_search.as.inc src/features/market_search/market_list.as.inc
+  src/features/quantity_input/quantity_editor.as.inc
   src/features/radio/radio_home.as.inc src/features/radio/radio_playlist.as.inc
   PROPERTIES HEADER_FILE_ONLY TRUE)
 source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}/src" FILES ${plugin_sources})

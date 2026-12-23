@@ -16,6 +16,14 @@ from panel_text import translate_panel, check_labels
 
 STOCK = "c372fbb12cf9cc63e9721af65366cceced1adfd9d91cdab1bd2abced05e4c088"
 CLASSES = "components.Content,components.MarketItemsContainer,elite.skins.InputFieldSkin"
+# Read back the untouched native callbacks as well. Never reimport these classes.
+REPLAY = {
+    "input": "core.input.InputManager",
+    "stepper": "core.components.NumericStepper",
+    "carrier": "components.FleetCarrierBuySellData",
+    "popup": "components.BuySellPopup",
+    "comm": "comm.GameComm",
+}
 
 
 def main():
@@ -56,21 +64,25 @@ def main():
         final = work / "packed.gfx"
         final.write_bytes(cfx)
         verify = work / "verify"
-        # Replay the game's real key repeat handling without reimporting it.
-        ffdec("-selectclass", CLASSES + ",core.input.InputManager", "-export", "script", verify, final)
+        ffdec("-selectclass", ",".join([CLASSES, *REPLAY.values()]), "-export", "script", verify, final)
         content = (verify / "scripts" / CONTENT).read_text(encoding="utf-8")
         check_labels(content, args.locale, market=True)
         market = (verify / "scripts" / MARKET).read_text(encoding="utf-8")
         skin = (verify / "scripts" / SKIN).read_text(encoding="utf-8")
-        manager = (verify / "scripts/core/input/InputManager.as").read_text(encoding="utf-8")
         for token in ("id=\"searchButton\"", "icons.Search_16px", "onSearchButtonSelect",
-                      "TextInputBegin", "EDUI-Plus.Search.Read", "EDUI-Plus.Search.MarketRefresh", "purpleButtonStyle",
+                      "TextInputBegin", "EDUI-Plus.Search.OpenQuery", "EDUI-Plus.Search.Read",
+                      "EDUI-Plus.Search.MarketRefresh", "purpleButtonStyle",
                       "trade.stockStepper", "trade.buySellButton", "this.quantityStep.current = amount",
                       "this.guardQuantityConfirm", "this.quantityFrame", "this.validQuantity()", "this.focusQuantity();",
                       'StyleManager.instance.setStyle(MarketItem,"waitForSelectAnimation",false)',
+                      'StyleManager.instance.setStyle(ManagementItem,"waitForSelectAnimation",false)',
+                      "carrier.buySellPriceStepper", "carrier.minMaxStockStepper", "this.cancelCarrierQuantity",
+                      "this.buySellPopup.infoBtn", "RadioButtonEvent.CHANGED", "this.carrierOrder.buyData",
+                      "this.carrierOrder.sellData", "this.searchButtonLabel.includeInLayoutAndVisible = !this._isBartender",
                       "MarketStates.MARKET_STATE_BUYFROM", "MarketStates.MARKET_STATE_SELLTO"):
             checked(token in content, f"missing market control after compilation: {token}")
         for token in ("this._buyDataProvider", "this._sellDataProvider", "EDUI-Plus.Search.MarketMatch.",
+                      "MarketStates.MARKET_STATE_MANAGE", "UIModes.UI_MODE_MANAGE_CARRIER",
                       "this.bindMarketSearch(_loc1_)", "onMarketItemSelect(this._state,_loc2_.id)"):
             checked(token in market, f"missing market list behavior after compilation: {token}")
         for token in ("beginSearchEditing", "endSearchEditing", "addFrameScript"):
@@ -80,7 +92,9 @@ def main():
         (out / "EDUI-Plus_market.cfx").write_bytes(cfx)
         (out / "verified_market_content.as").write_text(content, encoding="utf-8")
         (out / "verified_market_list.as").write_text(market, encoding="utf-8")
-        (out / "verified_market_input.as").write_text(manager, encoding="utf-8")
+        for name, class_name in REPLAY.items():
+            script = verify / "scripts" / (class_name.replace(".", "/") + ".as")
+            (out / f"verified_market_{name}.as").write_text(script.read_text(encoding="utf-8"), encoding="utf-8")
         write_delta(out / "market_delta.h", stock[:8] + original[8:], cfx[:8] + body)
         print(f"Verified market CFX v{cfx[3]}, {len(cfx)}/{len(stock)} bytes, trailer {len(trailer)}")
 

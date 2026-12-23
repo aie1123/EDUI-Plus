@@ -88,7 +88,7 @@ def main():
         for token in ("beginSearchEditing", "endSearchEditing", "enterSoftKeyboardMode()", "exitSoftKeyboardMode()", "addFrameScript"):
             checked(token in skin, f"missing editor method: {token}")
         for token in ('"TextInputBegin",[this.searchInput.text,false,false]', "TextInputEnd", "guardSearchInput",
-                      "EDUI-Plus.Search.Open", "EDUI-Plus.Search.Read", "EDUI-Plus.Search.Close", "EDUI-Plus.Search.ControllerUp",
+                      "EDUI-Plus.Search.OpenQuery", "EDUI-Plus.Search.Read", "EDUI-Plus.Search.Close", "EDUI-Plus.Search.ControllerUp",
                       "EDUI-Plus.Search.Applied",
                       "SetInputText", "lockFocus(this.locationContainer)", "TextEvent.TEXT_INPUT", "Keyboard.BACKSPACE",
                       "this.searchKeys = new HBox()", "key.addEventListener(ButtonEvent.SELECT,this.onSearchKeySelect)", "onSearchFrame", "this.locationContainer.addChild(this.searchKeys)", "beginSearchEditing", "navContainer.addChild(this.searchButton)", "onSearchButtonSelect",

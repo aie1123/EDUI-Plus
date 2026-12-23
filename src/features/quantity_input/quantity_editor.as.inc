@@ -1,4 +1,4 @@
-      // Opt in one specific stepper, never every NumericStepper in a movie.
+      // Each opted-in stepper owns a sibling editor. Only one can capture input.
       private var quantityStep:NumericStepper;
       private var quantityOwner:IFocusElement;
       private var quantityConfirm:Button;
@@ -10,81 +10,80 @@
 
       private function bindQuantity(box:VBox, step:NumericStepper, confirm:Button, owner:IFocusElement) : void
       {
-         if(this.quantityStep || !step || !confirm || step.handleInputFunc != null || step.decimalPlaces != 0)
+         if(!box || !step || !confirm || step.handleInputFunc != null || step.decimalPlaces != 0 ||
+            step.parentFocusElement != box)
          {
             return;
          }
-         this.quantityStep = step;
-         this.quantityOwner = owner;
-         this.quantityConfirm = confirm;
-         this.quantityRow = new HBox();
-         this.quantityRow.setWidth("100%");
-         this.quantityRow.focusable = this.quantityRow.includeInLayoutAndVisible = false;
-         this.quantityField = new InputField();
-         this.quantityField.restrict = "0-9";
-         this.quantityField.setWidth("60%");
-         this.quantityField.setHeight("100%");
-         this.quantityField.setStyle("fontSize",36);
-         this.quantityField.setStyle("hAlign",Align.CENTER);
-         this.quantityLimit = new Label();
-         this.quantityLimit.notranslate = true;
-         this.quantityLimit.setWidth("40%");
-         this.quantityLimit.setHeight("100%");
-         this.quantityLimit.setStyle("textStyle","labelTextWhiteCenter");
-         this.quantityLimit.setStyle("fontSize",32);
-         this.quantityRow.addChild(this.quantityField);
-         this.quantityRow.addChild(this.quantityLimit);
-         box.addChildAt(this.quantityRow,box.getChildIndex(step) + 1);
+         var row:HBox = new HBox();
+         row.setWidth("100%");
+         row.focusable = row.includeInLayoutAndVisible = false;
+         var field:InputField = new InputField();
+         field.restrict = "0-9";
+         field.setWidth("60%");
+         field.setHeight("100%");
+         field.setStyle("fontSize",36);
+         field.setStyle("hAlign",Align.CENTER);
+         var limit:Label = new Label();
+         limit.notranslate = true;
+         limit.setWidth("40%");
+         limit.setHeight("100%");
+         limit.setStyle("textStyle","labelTextWhiteCenter");
+         row.addChild(field);
+         row.addChild(limit);
+         box.addChildAt(row,box.getChildIndex(step) + 1);
+         box.setAttachedProperty(step,"eduiQuantity",{"row":row,"field":field,"limit":limit,"owner":owner,"confirm":confirm});
          step.handleInputFunc = this.quantityInput;
          step.addEventListener(MouseEvent.CLICK,this.quantityClick);
          confirm.addEventListener(ButtonEvent.PRE_SELECT,this.guardQuantityConfirm,false,1000);
       }
 
-      private function focusQuantity() : void
-      {
-         // The popup is reused and may remember BUY or SELL. Start each
-         // trade on the arrows without capturing text or changing the amount.
-         if(this.quantityStep && this.canEditQuantity() && this.quantityStep.stage &&
-            this.quantityStep.visible && this.quantityStep.focusable && this.quantityStep.enabled)
-         {
-            FocusManager.instance.setFocus(this.quantityStep,"button");
-         }
-      }
-
       private function quantityClick(event:MouseEvent) : void
       {
          // The skin places the centre between the two independently clickable arrows.
-         var face:* = this.quantityStep.skin;
+         var step:NumericStepper = event.currentTarget as NumericStepper;
+         var face:* = step.skin;
          if(face && face.textBackground && face.mouseX >= face.textBackground.x &&
             face.mouseX < face.textBackground.x + face.textBackground.width)
          {
-            this.beginQuantity();
+            this.beginQuantity(step);
          }
       }
 
       private function quantityInput(step:*, event:Event, child:IFocusElement) : Boolean
       {
          var key:ButtonInputEvent = event as ButtonInputEvent;
-         if(!key || !this.canEditQuantity() ||
+         if(!key || !this.canEditQuantity(step) ||
             (key.buttonID != InputButton.CONFIRM && key.buttonID != InputButton.SELECT))
          {
             return false;
          }
          if(key.type == ButtonInputEvent.BUTTON_DOWN && !key.isRepeat)
          {
-            this.beginQuantity();
+            this.beginQuantity(step);
          }
          return true;
       }
 
-      private function beginQuantity() : void
+      private function beginQuantity(step:NumericStepper) : void
       {
-         if(this.quantityActive || !this.canEditQuantity() || this.quantityStep.max <= 0 ||
-            !this.quantityStep.stage || !this.quantityStep.visible || !this.quantityStep.enabled || !this.quantityConfirm.enabled ||
-            !FocusManager.instance.canFocus(this.quantityStep))
+         if(this.quantityActive || !this.canEditQuantity(step) || step.max <= 0 ||
+            !step.stage || !step.visible || !step.focusable || !step.enabled || !FocusManager.instance.canFocus(step))
          {
             return;
          }
+         var box:VBox = step.parentFocusElement as VBox;
+         var entry:Object = box ? box.getAttachedProperty(step,"eduiQuantity") : null;
+         if(!entry || !entry.confirm.enabled)
+         {
+            return;
+         }
+         this.quantityStep = step;
+         this.quantityOwner = entry.owner;
+         this.quantityConfirm = entry.confirm;
+         this.quantityRow = entry.row;
+         this.quantityField = entry.field;
+         this.quantityLimit = entry.limit;
          var editor:InputFieldSkin = this.quantityField.skin as InputFieldSkin;
          if(!editor || UIApplication.communicationManager.GetGenericParam("EDUI-Plus.Search.Open") != 1)
          {
@@ -151,9 +150,16 @@
             Number(value) >= this.quantityStep.min && Number(value) <= this.quantityStep.max;
       }
 
+      private function quantityRange() : String
+      {
+         return (this.quantityStep.min > 0 ? this.quantityStep.min + "-" : "/ ") + this.quantityStep.max;
+      }
+
       private function showQuantityLimit() : void
       {
-         this.quantityLimit.text = "/ " + this.quantityStep.max;
+         this.quantityLimit.text = this.quantityRange();
+         var size:int = Math.floor(this.quantityStep.width * 0.6 / this.quantityLimit.text.length);
+         this.quantityLimit.setStyle("fontSize",Math.max(14,Math.min(32,size)));
          this.quantityLimit.setStyle("color",this.validQuantity() ? EliteColors.HIGHLIGHT_WHITE : EliteColors.NEGATIVE_RED);
       }
 
@@ -206,12 +212,45 @@
             }
             return;
          }
+         this.replaceQuantityDigits(start,end,digit);
+      }
+
+      // Inside the editor only, UI directions edit the draft without a keyboard.
+      private function quantityDirection(action:String) : void
+      {
+         var field:* = InputFieldSkin(this.quantityField.skin).textField;
+         var start:int = field.selectionBeginIndex;
+         var end:int = field.selectionEndIndex;
+         var digit:String = "";
+         if(action == InputButton.RIGHT)
+         {
+            digit = "0";
+         }
+         else
+         {
+            var value:int = 0;
+            if(start == end && start > 0)
+            {
+               start--;
+               value = int(this.quantityField.text.charAt(start));
+            }
+            if(action != InputButton.LEFT)
+            {
+               digit = String((value + (action == InputButton.UP ? 1 : 9)) % 10);
+            }
+         }
+         this.replaceQuantityDigits(start,end,digit);
+      }
+
+      private function replaceQuantityDigits(start:int, end:int, digit:String) : void
+      {
+         var text:String = this.quantityField.text;
          var next:String = text.slice(0,start) + digit + text.slice(end);
          if(next.length <= 10)
          {
             this.quantityField.text = next;
             this.quantityField.__validateNow();
-            field.setSelection(start + digit.length,start + digit.length);
+            InputFieldSkin(this.quantityField.skin).textField.setSelection(start + digit.length,start + digit.length);
             this.showQuantityLimit();
          }
       }
@@ -222,7 +261,7 @@
          {
             return;
          }
-         if(!this.canEditQuantity() || !InputManager.instance.isEnabled() || !this.quantityRow.stage ||
+         if(!this.canEditQuantity(this.quantityStep) || !InputManager.instance.isEnabled() || !this.quantityRow.stage ||
             !this.quantityField.isFocused || !this.quantityField.skin ||
             MovieGlobals.stage.focus != InputFieldSkin(this.quantityField.skin).textField)
          {
@@ -231,7 +270,7 @@
          }
          var action:String = this.quantityAction;
          this.quantityAction = "";
-         if(this.quantityLimit.text != "/ " + this.quantityStep.max)
+         if(this.quantityLimit.text != this.quantityRange())
          {
             this.showQuantityLimit();
          }
@@ -260,10 +299,15 @@
             {
                this.endQuantity(false);
             }
+            else if(action == InputButton.UP || action == InputButton.DOWN ||
+                    action == InputButton.LEFT || action == InputButton.RIGHT)
+            {
+               this.quantityDirection(action);
+            }
          }
       }
 
-      private function endQuantity(apply:Boolean) : void
+      private function endQuantity(apply:Boolean, restoreFocus:Boolean = true) : void
       {
          if(!this.quantityActive)
          {
@@ -289,7 +333,7 @@
          UIApplication.communicationManager.GetGenericParam("EDUI-Plus.Search.Close");
          UIApplication.communicationManager.SendEventToGame("TextInputEnd");
          this.quantityRow.focusable = this.quantityRow.includeInLayoutAndVisible = false;
-         this.quantityStep.includeInLayoutAndVisible = true;
+         this.quantityStep.includeInLayoutAndVisible = this.quantityStep.focusable;
          this.quantityConfirm.enabled = true;
          this.quantityField.text = "";
          if(apply)
@@ -299,6 +343,9 @@
          if(this.quantityStep.stage)
          {
             FocusManager.instance.lockFocus(this.quantityOwner);
-            FocusManager.instance.setFocus(this.quantityStep,"button");
+            if(restoreFocus && this.quantityStep.focusable)
+            {
+               FocusManager.instance.setFocus(this.quantityStep,"button");
+            }
          }
       }

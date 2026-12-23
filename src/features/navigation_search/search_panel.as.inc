@@ -54,7 +54,7 @@
          this._searchAction = "";
          this.searchKeys.visible = this.searchKeys.includeInLayout = false;
          this._searchConfirmed = false;
-         this._keyboardBridge = UIApplication.communicationManager.GetGenericParam("EDUI-Plus.Search.Open") == 1;
+         this._keyboardBridge = UIApplication.communicationManager.GetGenericParam("EDUI-Plus.Search.OpenQuery") == 1;
 
          InputManager.instance.resetInputRepeaters();
          InputManager.instance.addEventListener(ButtonInputEvent.BUTTON_DOWN,this.guardSearchInput,false,1000);
@@ -141,7 +141,12 @@
          var start:int = field.selectionBeginIndex;
          var end:int = field.selectionEndIndex;
          var text:String = this.searchInput.text;
-         this.applySearchText(text.slice(0,start) + value + text.slice(end),start + value.length);
+         // Clip the insertion, keeping the unselected suffix and the caret intact.
+         value = value.replace(/[^\x20-\x7e]/g,"").substr(0,80 - text.length + end - start);
+         if(value.length > 0)
+         {
+            this.applySearchText(text.slice(0,start) + value + text.slice(end),start + value.length);
+         }
       }
 
       private function onSearchKey(event:KeyboardEvent) : void
@@ -252,13 +257,34 @@
                   break;
                }
                read++;
-               if(value >= 256)
+               if(value >= 256 && value < 512)
                {
                   this.processSearchCommand(value - 256);
                }
                else
                {
-                  this.processSearchCharacter(String.fromCharCode(value));
+                  // The bridge frames a paste as 512 + byte count, then printable ASCII.
+                  // Drain it together so the list is filtered only once.
+                  var insert:String = "";
+                  if(value >= 512)
+                  {
+                     var length:int = value - 512;
+                     for(var index:int = 0; index < length && index < 80; index++)
+                     {
+                        var ch:int = UIApplication.communicationManager.GetGenericParam("EDUI-Plus.Search.Read");
+                        if(ch < 32 || ch > 126)
+                        {
+                           this.closeSearch(true);
+                           return;
+                        }
+                        insert += String.fromCharCode(ch);
+                     }
+                  }
+                  else
+                  {
+                     insert = String.fromCharCode(value);
+                  }
+                  this.processSearchCharacter(insert);
                   if(!this._searchConfirmed && this.searchInput.text.length > 0 &&
                      InputFieldSkin(this.searchInput.skin).textField.text == this.searchInput.text)
                   {

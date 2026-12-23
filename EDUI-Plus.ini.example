@@ -12,7 +12,7 @@ next_dll =
 ; Panel 4 > Playlist. Use UTF-8. Opening the list does not start audio.
 ; EDUI-Plus saves the source, volume and local playback choices here.
 ; Recent items and progress are private to EDUI-Plus.radio-history.ini.
-; Choose network, local or galnet. Volume ranges from 0 to 100.
+; Choose network (Galactic Radio), local or galnet. Volume ranges from 0 to 100.
 [Radio]
 default_source = network
 volume = 35

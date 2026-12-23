@@ -59,6 +59,38 @@ void *installed_dispatcher{};
 #ifndef EDUI_PROBE_ONLY
 using xinput_state_fn = DWORD(WINAPI *)(DWORD, XINPUT_STATE *);
 constexpr unsigned key_command = 256;
+// Search.Read returns 512 + length followed by the printable bytes of one edit.
+constexpr unsigned paste_command = 512;
+struct Paste {
+  std::array<unsigned char, 80> text{};
+  unsigned length{};
+  unsigned cursor{};
+};
+
+Paste copy_search_line(HGLOBAL data) noexcept {
+  Paste line{};
+  if (!data) return line;
+  const auto units = (std::min)(GlobalSize(data) / sizeof(wchar_t), std::size_t{4096});
+  auto const *text = static_cast<wchar_t const *>(GlobalLock(data));
+  if (!text) return line;
+  for (std::size_t i = 0; i < units && line.length < line.text.size(); ++i) {
+    const wchar_t ch = text[i];
+    if (!ch || ch == L'\r' || ch == L'\n') break;
+    if (ch == L'\t') line.text[line.length++] = ' ';
+    else if (ch >= L' ' && ch <= L'~') line.text[line.length++] = static_cast<unsigned char>(ch);
+  }
+  GlobalUnlock(data);
+  return line;
+}
+
+Paste read_clipboard_line() noexcept {
+  if (!OpenClipboard(nullptr)) return {};
+  const auto line = copy_search_line(GetClipboardData(CF_UNICODETEXT));
+  CloseClipboard();
+  return line;
+}
+
+auto clipboard_line = &read_clipboard_line;
 constexpr ULONGLONG lease_ms = 2000;
 constexpr std::size_t queue_capacity = 128;
 xinput_state_fn xinput_state{};
@@ -70,6 +102,9 @@ HHOOK message_hook{};
 DWORD window_thread{};
 HWND game_window{};
 void *editing_owner{};
+bool query_session{};
+std::uint64_t session_id{};
+Paste paste{};
 ULONGLONG last_poll{};
 std::array<unsigned, queue_capacity> pending{};
 std::size_t read_index{};
@@ -82,6 +117,8 @@ bool logged_character{};
 
 void clear_session() noexcept {
   editing_owner = nullptr;
+  query_session = false;
+  paste = {};
   game_window = nullptr;
   read_index = write_index = 0;
 }
@@ -108,7 +145,10 @@ unsigned decode_key(MSG const &msg) noexcept {
   const bool alt = (state[VK_MENU] & 0x80) != 0;
   const bool alt_gr = ctrl && (state[VK_RMENU] & 0x80);
   if ((alt && !alt_gr) || (state[VK_LWIN] & 0x80) || (state[VK_RWIN] & 0x80)) return 0;
-  if (ctrl && !alt_gr) return key == 'A' ? key_command + VK_SELECT : 0;
+  if (ctrl && !alt_gr) {
+    if (key == 'V' && query_session) return paste_command;
+    return key == 'A' ? key_command + VK_SELECT : 0;
+  }
 
   switch (key) {
   case VK_BACK: case VK_DELETE: case VK_RETURN: case VK_ESCAPE:
@@ -145,6 +185,12 @@ bool process_window_message(MSG &msg, HWND foreground, ULONGLONG now) noexcept {
       : decode_key(msg);
   if (!value) return false;
 
+  if (value == paste_command) {
+    // Queue the gesture only. Never open the clipboard inside WH_GETMESSAGE.
+    if (!(msg.lParam & (1L << 30))) enqueue(value, 1);
+    msg.message = WM_NULL;
+    return false;
+  }
   const auto repeat = std::clamp<unsigned>(LOWORD(msg.lParam), 1, 32);
   if (!enqueue(value, repeat)) return false;
   msg.message = WM_NULL;
@@ -163,7 +209,7 @@ LRESULT CALLBACK read_window_message(int code, WPARAM remove, LPARAM data) {
   return CallNextHookEx(nullptr, code, remove, data);
 }
 
-bool begin_session(void *owner, HWND foreground) noexcept {
+bool begin_session(void *owner, HWND foreground, bool query = false) noexcept {
   DWORD process = 0;
   const DWORD thread = foreground ? GetWindowThreadProcessId(foreground, &process) : 0;
   if (!thread || process != GetCurrentProcessId()) {
@@ -193,8 +239,10 @@ bool begin_session(void *owner, HWND foreground) noexcept {
     }
     installed_hook = message_hook != nullptr;
     if (installed_hook) {
-      read_index = write_index = 0;
+      clear_session();
+      ++session_id;
       editing_owner = owner;
+      query_session = query;
       game_window = foreground;
       last_poll = GetTickCount64();
     }
@@ -209,16 +257,36 @@ bool begin_session(void *owner, HWND foreground) noexcept {
 }
 
 double read_key(void *owner) noexcept {
-  std::lock_guard guard(input_mutex);
+  std::unique_lock guard(input_mutex);
   if (editing_owner != owner) return -1;
   if (game_window != foreground_window() || GetTickCount64() - last_poll > lease_ms) {
     clear_session();
     return -1;
   }
   last_poll = GetTickCount64();
+  if (paste.cursor < paste.length) {
+    const auto ch = paste.text[paste.cursor++];
+    if (paste.cursor == paste.length) paste = {};
+    return ch;
+  }
   if (read_index == write_index) return 0;
   const auto value = pending[read_index];
   read_index = (read_index + 1) % pending.size();
+  if (value == paste_command && query_session) {
+    // A delayed-rendering clipboard owner can dispatch messages. Do not hold
+    // the input lock or deliver its text to a newly opened field.
+    const auto session = session_id;
+    guard.unlock();
+    const auto line = clipboard_line();
+    guard.lock();
+    if (session != session_id || editing_owner != owner) return -1;
+    if (game_window != foreground_window() || GetTickCount64() - last_poll > lease_ms) {
+      clear_session();
+      return -1;
+    }
+    paste = line;
+    return paste_command + paste.length;
+  }
   return value;
 }
 
@@ -270,7 +338,8 @@ bool parameter_request(void *owner, GfxCall const *call) noexcept {
     log_line(L"search: GetGenericParam reached the communication dispatcher");
   if (std::strncmp(name, "EDUI-Plus.Search.", sizeof("EDUI-Plus.Search.") - 1) != 0) return false;
 
-  const bool open = std::strcmp(name, "EDUI-Plus.Search.Open") == 0;
+  const bool query = std::strcmp(name, "EDUI-Plus.Search.OpenQuery") == 0;
+  const bool open = query || std::strcmp(name, "EDUI-Plus.Search.Open") == 0;
   if (open && log_line) log_line(L"search: keyboard session open request reached the DLL");
   // Match the stock number write. Never overwrite a managed result or object.
   if (!call->result || call->result->type > 5) {
@@ -284,7 +353,7 @@ bool parameter_request(void *owner, GfxCall const *call) noexcept {
     // A shared panel can check compatibility without taking keyboard focus.
     result = 1;
   } else if (open) {
-    result = begin_session(owner, foreground_window()) ? 1 : 0;
+    result = begin_session(owner, foreground_window(), query) ? 1 : 0;
   } else if (std::strcmp(name, "EDUI-Plus.Search.Read") == 0) {
     result = read_key(owner);
     if (log_line && !logged_first_read.test_and_set()) {

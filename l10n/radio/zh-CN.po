@@ -19,8 +19,8 @@ msgstr "GalNet 新闻"
 
 #. Stations selected by the player.
 msgctxt "network"
-msgid "INTERNET RADIO"
-msgstr "网络电台"
+msgid "GALACTIC RADIO"
+msgstr "银河电台"
 
 #. Music files from local folders.
 msgctxt "local"

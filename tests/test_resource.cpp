@@ -233,8 +233,15 @@ void test_radio_bridge() {
 }
 #endif
 
-// Exercise the actual thread hook and Windows message pump on an invisible private
-// window. Only the foreground lookup is substituted. Never focus or type in the game.
+// Supply private CF_UNICODETEXT-shaped allocations without reading or changing
+// the desktop clipboard. The Windows message pump runs on a hidden test window.
+HGLOBAL fixture_text{};
+unsigned clipboard_reads{};
+kb::Paste fixture_clipboard() noexcept {
+  ++clipboard_reads;
+  return kb::copy_search_line(fixture_text);
+}
+
 void test_dispatch_delivery() {
   kb::original_communication_dispatch = count_forward;
   kb::foreground_window = private_foreground;
@@ -302,6 +309,83 @@ void test_dispatch_delivery() {
     CHECK(PeekMessageA(&msg, fixture_window, WM_KEYDOWN, WM_KEYDOWN, PM_REMOVE));
     CHECK(msg.message == WM_KEYDOWN);
   }
+  // Numeric editing uses the original session. Only explicit text searches
+  // opt into handling Ctrl+V, and only once per physical key press.
+  clean[VK_CONTROL] = 0x80;
+  CHECK(SetKeyboardState(clean));
+  kb::clipboard_line = fixture_clipboard;
+  const wchar_t sample[] = L"Go\u9ec4ld\t-42!\r\nskip";
+  fixture_text = GlobalAlloc(GMEM_MOVEABLE, sizeof(sample));
+  CHECK(fixture_text);
+  auto *destination = GlobalLock(fixture_text);
+  CHECK(destination);
+  memcpy(destination, sample, sizeof(sample));
+  GlobalUnlock(fixture_text);
+  auto paste_key = [&](LPARAM flags) {
+    CHECK(PostMessageW(fixture_window, WM_KEYDOWN, 'V', flags));
+    MSG msg{};
+    CHECK(PeekMessageW(&msg, fixture_window, WM_KEYDOWN, WM_KEYDOWN, PM_REMOVE));
+    return msg.message;
+  };
+  CHECK(request("EDUI-Plus.Search.Open") == 1);
+  CHECK(paste_key(1) == WM_KEYDOWN);
+  CHECK(request("EDUI-Plus.Search.Read") == 0);
+  CHECK(request("EDUI-Plus.Search.Close") == 0);
+  CHECK(request("EDUI-Plus.Search.OpenQuery") == 1);
+  clean[VK_MENU] = 0x80;
+  CHECK(SetKeyboardState(clean));
+  CHECK(paste_key(1) == WM_KEYDOWN);
+  clean[VK_MENU] = 0;
+  CHECK(SetKeyboardState(clean));
+  CHECK(paste_key(1) == WM_NULL);
+  CHECK(paste_key((1L << 30) | 3) == WM_NULL);
+  CHECK(clipboard_reads == 0);
+  CHECK(request("EDUI-Plus.Search.Read") == 512 + 9);
+  for (char ch : std::string_view("Gold -42!")) CHECK(request("EDUI-Plus.Search.Read") == ch);
+  CHECK(request("EDUI-Plus.Search.Read") == 0 && clipboard_reads == 1);
+  CHECK(paste_key(1) == WM_NULL);
+  CHECK(request("EDUI-Plus.Search.Close") == 0);
+  CHECK(paste_key(1) == WM_KEYDOWN);
+  CHECK(request("EDUI-Plus.Search.Read") == -1 && clipboard_reads == 1);
+  CHECK(request("EDUI-Plus.Search.OpenQuery") == 1);
+  CHECK(paste_key(1) == WM_NULL);
+  const auto hidden = fixture_window;
+  fixture_window = nullptr;
+  CHECK(request("EDUI-Plus.Search.Read") == -1 && clipboard_reads == 1);
+  fixture_window = hidden;
+  CHECK(GlobalFree(fixture_text) == nullptr);
+  fixture_text = nullptr;
+  CHECK(request("EDUI-Plus.Search.OpenQuery") == 1);
+  CHECK(paste_key(1) == WM_NULL);
+  CHECK(request("EDUI-Plus.Search.Read") == 512); // unavailable clipboard, no selection deletion
+  CHECK(request("EDUI-Plus.Search.Read") == 0);
+  fixture_text = GlobalAlloc(GMEM_MOVEABLE, 100 * sizeof(wchar_t));
+  CHECK(fixture_text);
+  auto *long_text = static_cast<wchar_t *>(GlobalLock(fixture_text));
+  CHECK(long_text);
+  std::fill_n(long_text, 100, L'Z');
+  GlobalUnlock(fixture_text);
+  CHECK(paste_key(1) == WM_NULL);
+  CHECK(request("EDUI-Plus.Search.Read") == 512 + 80);
+  CHECK(request("EDUI-Plus.Search.Read") == 'Z');
+  CHECK(request("EDUI-Plus.Search.Open") == 1);
+  CHECK(request("EDUI-Plus.Search.Read") == 0); // no text leaks to numeric entry
+  CHECK(request("EDUI-Plus.Search.Close") == 0);
+  CHECK(request("EDUI-Plus.Search.OpenQuery") == 1);
+  CHECK(paste_key(1) == WM_NULL);
+  kb::clipboard_line = +[]() noexcept {
+    // Simulate a focus change during delayed rendering, without touching the OS clipboard.
+    fixture_window = nullptr;
+    return fixture_clipboard();
+  };
+  CHECK(request("EDUI-Plus.Search.Read") == -1);
+  fixture_window = hidden;
+  CHECK(request("EDUI-Plus.Search.OpenQuery") == 1);
+  CHECK(request("EDUI-Plus.Search.Read") == 0);
+  CHECK(request("EDUI-Plus.Search.Close") == 0);
+  CHECK(GlobalFree(fixture_text) == nullptr);
+  fixture_text = nullptr;
+  kb::clipboard_line = kb::read_clipboard_line;
   CHECK(SetKeyboardState(saved));
   CHECK(forwarded == 5);
   if (kb::message_hook) CHECK(UnhookWindowsHookEx(kb::message_hook));
@@ -310,6 +394,7 @@ void test_dispatch_delivery() {
   kb::foreground_window = GetForegroundWindow;
   DestroyWindow(fixture_window);
   std::cout << "PASS real registration -> Open -> WH_GETMESSAGE -> single K -> Read -> Close, CapsLock off/on\n";
+  std::cout << "PASS search-only Ctrl+V, first line, ASCII, repeat suppression, limit, unavailable clipboard, close and numeric isolation\n";
 }
 
 void test_keyboard_messages() {

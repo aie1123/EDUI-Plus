@@ -1,15 +1,16 @@
 # EDUI-Plus
 
-[English](README.md) · **[直接下载最新版 EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/latest/download/EDUI-Plus.dll)** · [v0.4.3 更新说明](https://github.com/aie1123/EDUI-Plus/releases/tag/v0.4.3) · [安装指南](#玩家下载与安装) · [电台设置](#4-号面板的电台和音乐) · [反馈问题](https://github.com/aie1123/EDUI-Plus/issues/new/choose)
+[English](README.md) · **[直接下载最新版 EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/latest/download/EDUI-Plus.dll)** · [v0.4.4 更新说明](https://github.com/aie1123/EDUI-Plus/releases/tag/v0.4.4) · [安装指南](#玩家下载与安装) · [电台设置](#4-号面板的电台和音乐) · [反馈问题](https://github.com/aie1123/EDUI-Plus/issues/new/choose)
 
 **EDUI-Plus 是一款开发中的《Elite Dangerous: Odyssey》界面自定义与增强模组。** 新控件沿用游戏原生样式和焦点操作。
 
+- **[航母市场管理](#航母市场管理)**。航母所有者可搜索商品，直接输入买卖单价和买单最大库存。
 - **商品市场**。在空间站买卖商品时可[直接输入交易数量](#直接输入交易数量)。支持搜索当前 BUY 或 SELL 列表，也支持黑市出售页面的搜索。
 - **4 号面板 → 播放列表**。在 GalNet 新闻、6 个预置电台、自定义 HTTPS 直播流和本地 MP3、WAV 音乐之间切换。
 - **1 号面板 → 导航**。在当前地点列表中按名称搜索，保留已选的分类筛选。
 
 > [!IMPORTANT]
-> **必须先安装 [edloader](https://github.com/arturbac/edloader/releases)。** 玩家只需下载 [EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/download/v0.4.3/EDUI-Plus.dll)。ED-UP、edworld、EDBF、ReShade 和开发工具 EDUI-Probe 均为可选项。
+> **必须先安装 [edloader](https://github.com/arturbac/edloader/releases)。** 玩家只需下载 [EDUI-Plus.dll](https://github.com/aie1123/EDUI-Plus/releases/download/v0.4.4/EDUI-Plus.dll)。ED-UP、edworld、EDBF、ReShade 和开发工具 EDUI-Probe 均为可选项。
 
 ## 游戏内效果图
 
@@ -21,13 +22,13 @@
 
 ### 4 号面板 · 电台与音乐
 
-截图来自《奥德赛》4.5.0.2。网络电台列表展示了[全部 6 个预置电台](#4-号面板的电台和音乐)。本地音乐由玩家自行提供。
+截图来自《奥德赛》4.5.0.2。电台列表展示了[全部 6 个预置电台](#4-号面板的电台和音乐)。本地音乐由玩家自行提供。
 
 | 主页 · GalNet 新闻 | 主页 · 电台直播 |
 | --- | --- |
 | ![4 号面板主页显示 GalNet 新闻标题和 1 分 20 秒的剩余播放时间](docs/images/panel-4-home-galnet.png) | ![4 号面板主页显示 Hutton Orbital Radio 电台名称和 LIVE 直播标记](docs/images/panel-4-home-live-radio.png) |
 
-| 播放列表 · 网络电台 | 播放列表 · 本地音乐 |
+| 播放列表 · 银河电台（截图为旧名称） | 播放列表 · 本地音乐 |
 | --- | --- |
 | ![网络电台列表显示 6 个预置电台，正在收听 Hutton Orbital Radio，左侧已勾选步行时继续播放](docs/images/panel-4-playlist-internet-radio.png) | ![本地音乐以 75% 音量顺序播放第 29 首曲目，左侧显示顺序播放图标、续播上次进度和步行时继续播放](docs/images/panel-4-playlist-local-music.png) |
 
@@ -47,7 +48,7 @@
 
 适用于 Windows x64 平面(屏幕)模式。电台功能已在《奥德赛》**4.5.0.2（r337764/r0）** 和 **edloader 1.4.0** 上实测。请通过启动器将游戏更新到最新版本。VR 尚未验证。
 
-**已有 EDUI-Plus 的玩家**可退出游戏，替换 `plugins\EDUI-Plus.dll`，保留 `edloader.txt`、个人配置和播放历史。[查看 v0.4.3 更新说明](docs/release-0.4.3.md)。
+**已有 EDUI-Plus 的玩家**可退出游戏，替换 `plugins\EDUI-Plus.dll`，保留 `edloader.txt`、个人配置和播放历史。[查看 v0.4.4 更新说明](docs/release-0.4.4.md)。
 
 1. **先安装 edloader。** 从 [edloader Releases](https://github.com/arturbac/edloader/releases) 下载，并参照 [edloader 安装指南](https://github.com/arturbac/edloader/blob/main/doc/users.md#install) 配置。若已有正常工作的 edloader，请保留现有设置。不要覆盖其他模组正在使用的 `d3d11.dll`。
 2. 打开 [Releases](https://github.com/aie1123/EDUI-Plus/releases)，找到最新提供 DLL 的版本，在 **Assets** 中下载 **`EDUI-Plus.dll`**。玩家无需下载 Source code 压缩包。
@@ -96,7 +97,9 @@ language = auto
 
 ## 商品市场搜索
 
-打开空间站的 **COMMODITIES MARKET** 或 **BLACK MARKET**，选择 **FILTERS** 下方的 **SEARCH**。输入商品名称即可筛选当前 **BUY** 或 **SELL** 列表。切换 BUY 和 SELL 时会将当前搜索词用于另一侧列表。选中结果仍会调用游戏原本的商品详情和市场操作。再次按搜索按钮可清空搜索。航母管理列表当前不在支持范围内。
+**粘贴搜索词** · 在导航、空间站市场、黑市和[航母市场管理](#航母市场管理)的搜索框内按 **Ctrl+V** 粘贴英文搜索词。按 **Ctrl+A** 可先全选原文。粘贴只取第一行的可打印 ASCII 字符，搜索词最长 80 个字符。价格和数量输入框不读取剪贴板。
+
+打开空间站的 **COMMODITIES MARKET** 或 **BLACK MARKET**，选择 **FILTERS** 下方的 **SEARCH**。输入商品名称即可筛选当前 **BUY** 或 **SELL** 列表。切换 BUY 和 SELL 时会将当前搜索词用于另一侧列表。选中结果仍会调用游戏原本的商品详情和市场操作。再次按搜索按钮可清空搜索。
 
 在**汉化市场**中输入 `POWER GEN` 搜“发电机组”，或输入 `HYDROGEN` 搜“氢燃料”。插件打开搜索框时读取本机 `Market.json` 中的商品名称对，配合英文商品标识在内存中匹配。结果只来自当前列表。部分商品的英文名与内部标识不同，别名可能不全。
 
@@ -104,19 +107,33 @@ language = auto
 
 选中商品后，BUY 或 SELL 弹窗会默认聚焦数量栏。按一次**空格**（默认绑定）或点击左右箭头中间的数字，即可输入数量，无需先按 A/D。用主键盘或数字小键盘输入整数，第一位会替换选中的原数量。**Enter** 应用数量并返回箭头，**Esc** 放弃修改。输入为空或超出上限时，编辑框会保留，方便修正。
 
-核对总价后，再按原有的 **BUY** 或 **SELL** 成交。左右键和手柄仍可调节数量。航母管理、货物转移和市场比价保留原操作。
+核对总价后，再按原有的 **BUY** 或 **SELL** 成交。左右键和手柄仍可调节数量。货物转移和市场比价保留原操作。
+
+## 航母市场管理
+
+在自己的航母上打开 **Fleet Carrier Market → MANAGE**。选择 **FILTERS** 下方的 **SEARCH**，输入或粘贴英文商品名，例如 `GOLD`。选中结果即可管理订单，关闭弹窗后会保留搜索词。
+
+- **买单和卖单**均可直接输入每吨的信用点价格。
+- **买单**可设置目标最大库存。假设已有 30 吨，希望总库存达到 100 吨，输入 **100**，还可收购 70 吨。
+- **卖单**沿用游戏当前库存，没有单独的数量输入框。
+
+选中价格或库存后按一次**空格**（默认绑定），也可点击箭头之间的数字。输入整数后，按 **Enter** 接受当前字段，按 **Esc** 放弃编辑。核对预览后，选择**应用（Apply）**才会提交订单设置。
+
+仍可用左右箭头调节数值。手柄按选择键进入编辑，上下改变当前数字，右键补零，左键删除一位，选择键接受，返回键取消。详见[航母市场操作与验证](docs/fleet-carrier-market.md)。
 
 ## 4 号面板的电台和音乐
 
-打开 **4 号面板 → 播放列表（PLAYLIST，最右侧的声波图标）**，可以选择 **GalNet 新闻**、**网络电台** 或 **本地音乐**。打开页面会刷新列表，选中电台或曲目后才开始播放。开始播放 GalNet 新闻时，自定义音频会停止。
+v0.4.4 将“网络电台”更名为**银河电台（GALACTIC RADIO）**。配置值 `network`、电台列表和播放记录保持不变。
+
+打开 **4 号面板 → 播放列表（PLAYLIST，最右侧的声波图标）**，可以选择 **GalNet 新闻**、**银河电台** 或 **本地音乐**。打开页面会刷新列表，选中电台或曲目后才开始播放。开始播放 GalNet 新闻时，自定义音频会停止。
 
 播放自定义音频时，可在**首页（HOME）**或**播放列表**用原有按钮切换上一项或下一项。中间的播放键可暂停和继续本地音乐，收听直播时按下则停止播放。播放列表里的 **− / +** 每次调整 5 个百分点，只影响自定义音频。新增控件与搜索界面共用七种语言设置。
 
 关闭 4 号面板后，电台和本地音乐会继续播放。确认返回主菜单或退出游戏时，播放会停止。
 
-**步行时继续播放** · 默认关闭。从飞船或 SRV 下到地面步行时，本地音乐暂停，网络电台断开。重新登船或登上 SRV 后，歌曲从暂停处继续，电台重新接入直播。搭乘出租船不会触发恢复，手动暂停或停止的音频也不会自动播放。直接换乘 SRV 或舰载机时，音频持续播放。
+**步行时继续播放** · 默认关闭。从飞船或 SRV 下到地面步行时，本地音乐暂停，银河电台断开。重新登船或登上 SRV 后，歌曲从暂停处继续，电台重新接入直播。搭乘出租船不会触发恢复，手动暂停或停止的音频也不会自动播放。直接换乘 SRV 或舰载机时，音频持续播放。
 
-想在步行时继续收听，可以在**网络电台**或**本地音乐**页勾选**步行时继续播放**。两页共用一个设置，自动保存到 `[Radio]` 下的 `play_on_foot = 1`。
+想在步行时继续收听，可以在**银河电台**或**本地音乐**页勾选**步行时继续播放**。两页共用一个设置，自动保存到 `[Radio]` 下的 `play_on_foot = 1`。
 
 **本地音乐** · 选择“停止”旁的**从头播放**，可重播正在播放或暂停的歌曲。在**播放设置**中取消勾选**续播上次进度**，此后每次选歌都从头开始。暂停后按播放键仍会从暂停处继续。
 
@@ -129,7 +146,7 @@ language = auto
 | 列表循环 | 最后一首播完后回到第一首。 |
 | 单曲循环 | 重播当前曲目，仍可手动切换上一首或下一首。 |
 
-**只安装 DLL 就能收听 6 个预置电台。** 首次打开播放列表时，默认音源为网络电台（`network`），音量为 35%。确认播放后才会连接电台。直播服务由第三方提供，可用性取决于电台和网络。播放使用 Windows Media Foundation。
+**只安装 DLL 就能收听 6 个预置电台。** 首次打开播放列表时，默认音源为银河电台（`network`），音量为 35%。确认播放后才会连接电台。直播服务由第三方提供，可用性取决于电台和网络。播放使用 Windows Media Foundation。
 
 1. Radio Sidewinder
 2. Hutton Orbital Radio
@@ -138,7 +155,7 @@ language = auto
 5. SomaFM - Mission Control
 6. SomaFM - Groove Salad
 
-**游戏配乐** · 网络电台或本地音乐开始出声时，插件会请求游戏的 Wwise 音频引擎将背景音乐静音。暂停、停止、播放中断或将音量调到 0 时，插件会解除自己设置的静音。游戏保存的音量、语音和音效设置保持原样。实际静音范围取决于游戏将哪些声音归为背景音乐。
+**游戏配乐** · 银河电台或本地音乐开始出声时，插件会请求游戏的 Wwise 音频引擎将背景音乐静音。暂停、停止、播放中断或将音量调到 0 时，插件会解除自己设置的静音。游戏保存的音量、语音和音效设置保持原样。实际静音范围取决于游戏将哪些声音归为背景音乐。
 
 **自定义音源** · 如需添加电台或音乐目录，请参考[配置示例](EDUI-Plus.ini.example)，编辑 edloader 目录中的 `config\EDUI-Plus.ini` 并保存为 UTF-8。已有同名配置节时直接修改，避免重复添加。示例地址和路径仅作占位，使用前请替换。未指定音乐目录时，插件只扫描 Windows“音乐”目录下的 MP3 和 WAV 文件。
 
@@ -181,7 +198,7 @@ EDIHS 可能替换 1 号和 4 号面板，导致导航搜索或电台控件消�
 | 日志片段 | 表示内容 |
 | --- | --- |
 | `replaced CockpitExternalPanel:gfx` | 游戏内存中已替换驾驶舱面板资源 |
-| `replaced TradeCargoMenu2:gfx` | 游戏内存中已替换商品市场与黑市面板资源 |
+| `replaced TradeCargoMenu2:gfx` | 游戏内存中已替换空间站、黑市与航母市场共用的面板资源 |
 | `replaced CockpitInternalPanel2:gfx` | 游戏内存中已替换 4 号面板资源 |
 | `radio: playback request accepted` | 播放器已收到选择请求。若无声，请检查音量和音源 |
 | `Wwise background music mute flag confirmed` | 游戏已确认背景音乐静音请求 |
@@ -205,7 +222,7 @@ enabled = 0
 
 ## 后续路线
 
-[v0.4.3](docs/release-0.4.3.md) 支持在空间站商品市场直接输入买卖数量。后续计划探索改造**恒星系统地图（System Map）中的 Orrery View**，保留当前恒星系统的轨道视图和操作方式。
+[v0.4.4](docs/release-0.4.4.md) 新增航母市场搜索、价格与买单最大库存输入，搜索框支持 Ctrl+V 粘贴。后续计划探索改造**恒星系统地图（System Map）中的 Orrery View**，保留当前恒星系统的轨道视图和操作方式。
 
 ## 发布形式
 

@@ -59,10 +59,12 @@ this.searchButton.addEventListener(ButtonEvent.SELECT,this.onSearchButtonSelect)
 `locationsHeader` 同时包含地点名和距离。搜索时只隐藏 `headerLocationsLabel`，原生 `InputField` 占左侧 70%。`headerDistanceLabel` 保持右对齐和本地化。键鼠打开 SEARCH 时只显示输入框。
 
 1. `onSearchButtonSelect` 显示字段，使用 `FocusManager` 和原生 `InputFieldSkin.beginSearchEditing()` 进入编辑。
-2. `onSearchInputMode` 调用 `GetGenericParam("EDUI-Plus.Search.Open")`。DLL 在本机游戏窗口的消息线程注册 `WH_GETMESSAGE`，使用当前布局将键盘消息转为字符或编辑命令。只在搜索编辑和游戏前台时入队。DLL 将匹配的消息交给搜索框消费，日志记录打开请求、捕获结果、首次读取，以及首个字符是否到达和交给文本框。
+2. `onSearchInputMode` 调用 `GetGenericParam("EDUI-Plus.Search.OpenQuery")`。DLL 在本机游戏窗口的消息线程注册 `WH_GETMESSAGE`，使用当前布局将键盘消息转为字符或编辑命令。只在搜索编辑和游戏前台时入队。DLL 将匹配的消息交给搜索框消费，日志记录打开请求、捕获结果、首次读取，以及首个字符是否到达和交给文本框。
 3. `onSearchFrame` 读取队列，`processSearchCharacter` 将字符插入当前选区。查询转大写，最多 80 个字符。Backspace 删除光标前的字符，空框时返回 SEARCH。Enter 进入有匹配项的结果列表。Esc 返回 SEARCH。
 4. `endSearchCapture` 结束会话并清空队列。字段失焦、界面关闭或 DLL 停止收到帧更新也会结束捕获。DLL 核验游戏可执行文件摘要、资源查找函数指令签名，并验证内存中原件及重建结果的摘要。
 5. XInput 手柄在编辑时触发游戏的上方向动作可打开原生选字按钮。选字行沿用 `HBox` 的焦点规则和 `ButtonEvent.SELECT`。左右移动、上换页、下进入结果。
+
+导航和市场共用 Ctrl+V 处理。窗口回调仅将首次按键入队，搜索框获得焦点并轮询 `Read` 后才读取 Windows 的 `CF_UNICODETEXT`。只取首行，制表符转空格，保留最多 80 个可打印 ASCII 字符。读取前后核对会话和前台窗口。返回值为 512 加字符数，随后按顺序读取这些字符，一次性替换选区并筛选。空剪贴板或没有可用字符时保留选区。数字编辑器沿用 `EDUI-Plus.Search.Open`，不启用粘贴。日志不记录粘贴内容。
 
 搜索的打开、输入、筛选和关闭逻辑位于 [search_panel.as.inc](../src/features/navigation_search/search_panel.as.inc)，窗口消息与队列位于 [search_keyboard.cpp](../src/features/navigation_search/search_keyboard.cpp)。编辑期间成对发送 `TextInputBegin` 与 `TextInputEnd`，让游戏进入和退出打字状态。只有 DLL 未接通时才监听 `SetInputText` 和字段按键回调。Odyssey 4.5.0.0 的驾驶舱 `TextInputBegin` 读取 `[当前文本,false,false]` 三项。0.3.3 传入地图的双参数形式时在第三项崩溃，回读测试会核对数量和类型。
 
@@ -74,7 +76,9 @@ this.searchButton.addEventListener(ButtonEvent.SELECT,this.onSearchButtonSelect)
 
 ### 迁移到其他界面
 
-先确认目标 GFx 资源名、控件类、父容器、已有动作和退出时机。运行库分别识别并校验 `CockpitExternalPanel:gfx` 和 Odyssey 4.5.0.1 的 `TradeCargoMenu2:gfx`。市场补丁改动 `components.Content`、`components.MarketItemsContainer` 和原生 `InputFieldSkin`，为 FILTERS 下方注册搜索控件，并按当前 BUY 或 SELL 状态筛选对应的原始数据提供器。点选结果仍由原列表发送商品 ID。黑市复用该面板和同一控件。载具管理市场当前不应用这个搜索过滤。
+先确认目标 GFx 资源名、控件类、父容器、已有动作和退出时机。运行库分别识别并校验 `CockpitExternalPanel:gfx` 和 Odyssey 4.5.0.1 的 `TradeCargoMenu2:gfx`。市场补丁改动 `components.Content`、`components.MarketItemsContainer` 和原生 `InputFieldSkin`，为 FILTERS 下方注册搜索控件，并按当前 BUY 或 SELL 状态筛选对应的原始数据提供器。点选结果仍由原列表发送商品 ID。黑市复用该面板和同一控件。
+
+[航母市场管理](fleet-carrier-market.md)在 MANAGE 模式下按商品过滤合并列表，保留标题与行 ID。价格和买单最大库存共用数字编辑器。卖单沿用游戏显示的库存，酒保管理不接入搜索或数字编辑。
 
 ### 汉化市场的英文检索
 
@@ -84,7 +88,7 @@ this.searchButton.addEventListener(ButtonEvent.SELECT,this.onSearchButtonSelect)
 
 ### 商品市场的数量输入
 
-[数量编辑器](../src/features/quantity_input/quantity_editor.as.inc)只绑定普通商品交易弹窗的 `GeneralBuySellData.stockStepper`。弹窗锁定焦点后调用 `focusQuantity()`。商品行的 `waitForSelectAnimation` 设为 `false`，让原生输入管理器在选中动画期间也能收到空格松开事件。按住空格产生的重复事件不会启动编辑。
+[数量编辑器](../src/features/quantity_input/quantity_editor.as.inc)绑定普通商品交易弹窗的 `GeneralBuySellData.stockStepper`。弹窗锁定焦点后调用 `focusQuantity()`。商品行的 `waitForSelectAnimation` 设为 `false`，让原生输入管理器在选中动画期间也能收到空格松开事件。按住空格产生的重复事件不会启动编辑。
 
 编辑时暂时禁用交易按钮。按 Enter 后先按当前上下限校验，再写入 `stockStepper.current`，由游戏刷新总价。Esc、失焦或切换商品时丢弃草稿并释放输入。修改后用[数量输入回放](../tests/test_quantity.mjs)检查快速松键、长按、鼠标点击和交易确认，再在游戏中验证首次打开弹窗时按一次空格即可编辑。
 
@@ -92,7 +96,7 @@ this.searchButton.addEventListener(ButtonEvent.SELECT,this.onSearchButtonSelect)
 
 ### 4 号面板的电台和本地音乐
 
-v0.4.0 将网络电台和本地音乐加入原有的 GalNet 播放列表。参见[音源配置与操作](../README.zh-CN.md#4-号面板的电台和音乐)。
+v0.4.0 将网络电台和本地音乐加入原有的 GalNet 播放列表。v0.4.4 将网络电台更名为银河电台，保留 `network` 配置值。参见[音源配置与操作](../README.zh-CN.md#4-号面板的电台和音乐)。
 
 首页和播放列表共用 `CockpitInternalPanel2:gfx`。原件为 CFX v22，长度 581,675 字节，SHA-256 为 `9f5742ce1c4e8ed517ae03429736d483464f294d0dca3dada165953efe4f299c`。将原件保存在 `build/references/radio-stock/stock.cfx`。[build_radio_resource.py](../tools/build_radio_resource.py) 用 FFDec 26.6.0 一次导入两个类，检查 DoABC 之外的标签，恢复原有 2,554 字节尾部，再回读验证。每种语言的 `verified_home.as` 和 `verified_playlist.as` 位于 `build/native-package/locales/<语言>/radio/`。仅差分编入玩家 DLL。
 
@@ -104,7 +108,7 @@ v0.4.0 将网络电台和本地音乐加入原有的 GalNet 播放列表。参�
 - [电台目录](../src/features/radio/catalog.cpp)先读取个人配置，再按直播地址补齐 6 个预置台。`include_default_stations = 0` 可关闭预置台。保存音量和音源时不把预置台写回 INI。
 - [游戏配乐控制](../src/features/radio/game_music.cpp)在播放线程通过游戏导出的 Wwise 接口请求背景音乐静音。仅在自定义音频确认播放且音量大于零时请求。原本已静音或接口缺失时不接管。暂停、停止、播完、音量归零和线程退出时释放自己的静音请求。切台失败且旧音频继续播放时保持静音。
 - 本地音乐的 `radioMode` 沿用原生 `Button`，`LocalMode` 同时决定文字和图标。四个[矢量图标](../tools/radio_mode_icons.py)与 `AudioPanel` 编译到同一脚本中，按钮皮肤通过 `Asset.linkage` 加载对应的 `Sprite`，处理缩放和焦点变色。构建时从压缩后的面板回读图标类并核对路径。实机切换四种模式时，检查单曲循环的数字 1 和高亮时的对比度。
-- 网络电台和本地音乐共用原生复选框“步行时继续播放”。`PlayOnFoot` 读取开关，`ToggleOnFoot` 切换并保存 `[Radio]` 下的 `play_on_foot`，默认关闭。收到 `Disembark` 时暂停本地音乐或断开直播，释放配乐静音。只有插件主动暂停的音频才会在非出租船的 `Embark` 时恢复。直接切换 SRV 或舰载机不影响播放。手动停止、死亡或重新加载游戏会取消待恢复的播放。
+- 银河电台和本地音乐共用原生复选框“步行时继续播放”。`PlayOnFoot` 读取开关，`ToggleOnFoot` 切换并保存 `[Radio]` 下的 `play_on_foot`，默认关闭。收到 `Disembark` 时暂停本地音乐或断开直播，释放配乐静音。只有插件主动暂停的音频才会在非出租船的 `Embark` 时恢复。直接切换 SRV 或舰载机不影响播放。手动停止、死亡或重新加载游戏会取消待恢复的播放。
 - 退出时检查日志中的 `stopped for confirmed quit` 或 `stopped for Journal Shutdown`。前者来自暂停菜单的确认事件，后者由[后台检查](../src/features/radio/playback_journal.h)逐行识别本次启动的 Journal 新增记录。两条路径都先停止播放并取消切歌和重连，音频线程将输出归零后再释放资源。关闭面板、打开退出选项和取消退出都应保持播放。不要在 `DllMain` 中等待线程或调用音频接口。
 
 ### EDIHS 共存验证

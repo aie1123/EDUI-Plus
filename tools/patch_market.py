@@ -1,4 +1,4 @@
-"""Register market search and opt the regular trade popup into numeric entry."""
+"""Register native market search and explicit station and carrier numeric controls."""
 from pathlib import Path
 import re
 
@@ -24,7 +24,7 @@ def patch_content(code):
     for anchor, imports in {
         "core.applications.UIApplication": ("core.MovieGlobals",),
         "core.components.Label": ("core.components.InputField", "core.components.NumericStepper"),
-        "core.events.ButtonInputEvent": ("core.events.InputFieldEvent",),
+        "core.events.ButtonInputEvent": ("core.events.InputFieldEvent", "core.events.RadioButtonEvent"),
         "core.input.InputButton": ("core.input.InputManager",),
         "flash.events.Event": (
             "elite.skins.InputFieldSkin", "flash.events.KeyboardEvent",
@@ -64,6 +64,7 @@ def patch_content(code):
     # Waiting for the item selection animation disables the native input
     # manager and loses a quick Space release. Keep the animation nonblocking.
     edit('         this.buySellPopup = new BuySellPopup();', '''         StyleManager.instance.setStyle(MarketItem,"waitForSelectAnimation",false);
+         StyleManager.instance.setStyle(ManagementItem,"waitForSelectAnimation",false);
          this.searchRow.includeInLayoutAndVisible = false;
          this.searchKeys.includeInLayoutAndVisible = false;
          this.searchKeys.wrapFocus = true;
@@ -128,29 +129,55 @@ def patch_content(code):
          '''         this.heading.setHeadingAndIcon("$STATION_SERVICES_MARKET;","icons.Cargo");
          this.searchButton.style = this._isBlackMarket ? "purpleButtonStyle" : "";
          this.searchButton.includeInLayoutAndVisible = this.searchButtonLabel.includeInLayoutAndVisible = true;''')
-    edit("      private function setCarrierState() : void\n      {", """      private function setCarrierState() : void
-      {
-         this.closeSearch(false);
-         this.searchButton.includeInLayoutAndVisible = this.searchButtonLabel.includeInLayoutAndVisible = false;""")
+    anchor = "      private function onModeChanged(param1:uint) : void\n      {"
+    edit(anchor, anchor + "\n         this.closeSearch(false);")
+    anchor = "      private function setCarrierState() : void\n      {"
+    edit(anchor, anchor + """
+         if(this._isBartender)
+         {
+            this.closeSearch(false);
+         }
+         this.searchButton.style = "";
+         this.searchButton.includeInLayoutAndVisible = this.searchButtonLabel.includeInLayoutAndVisible = !this._isBartender;""")
+    # Restore the rail on exit from the bartender, without moving focus or
+    # emitting another navigation event for repeated commodity-mode updates.
+    edit("         this._isBartender = param1;", """         var wasBartender:Boolean = this._isBartender;
+         if(wasBartender != param1)
+         {
+            this.endQuantity(false);
+         }
+         this._isBartender = param1;""")
+    edit("if(this._isBartender && UIModes.getCurrentMode() == UIModes.UI_MODE_MANAGE_CARRIER)",
+         "if((this._isBartender || wasBartender) && UIModes.getCurrentMode() == UIModes.UI_MODE_MANAGE_CARRIER)")
     for selector in ("onFiltersSelect", "onCompareSelect", "onExitSelect", "onHelpSelect"):
         anchor = f"      private function {selector}(param1:ButtonEvent) : void\n      {{"
         edit(anchor, anchor + "\n         this.finishSearchEditing(false);")
     for method in ("showSellBuyPopup(param1:Object)", "showFiltersPopup()", "showCompareMarketsPopup()"):
         anchor = f"      public function {method} : void\n      {{"
         edit(anchor, anchor + "\n         this.finishSearchEditing(false);\n         this.searchKeys.includeInLayoutAndVisible = false;")
-    # Only this instance represents tonnes. Comparison steppers are indexes and
-    # carrier management has separate price/stock actions on every change.
+    # Carrier changes go through the original stepper. Only infoBtn applies them.
     edit("         this.buySellPopup.setData(param1);", """         this.endQuantity(false);
+         this.carrierOrder = null;
          this.buySellPopup.setData(param1);
          if(UIModes.getCurrentMode() == UIModes.UI_MODE_REGULAR && !this._isBartender)
          {
             var trade:GeneralBuySellData = this.buySellPopup.generalBuySellData;
             this.bindQuantity(trade,trade.stockStepper,trade.buySellButton,this.buySellPopup);
+         }
+         else if(UIModes.getCurrentMode() == UIModes.UI_MODE_MANAGE_CARRIER && !this._isBartender)
+         {
+            this.carrierOrder = param1;
+            var carrier:FleetCarrierBuySellData = this.buySellPopup.carrierBuySellData;
+            this.bindQuantity(carrier.controlsContainer,carrier.buySellPriceStepper,this.buySellPopup.infoBtn,this.buySellPopup);
+            this.bindQuantity(carrier.controlsContainer,carrier.minMaxStockStepper,this.buySellPopup.infoBtn,this.buySellPopup);
+            carrier.buySellToggle.addEventListener(ButtonEvent.TOGGLED,this.cancelCarrierQuantity,false,1000);
+            carrier.buySellGroup.addEventListener(RadioButtonEvent.CHANGED,this.cancelCarrierQuantity,false,1000);
          }""")
+    edit("         this.buySellPopup.hide();", "         this.carrierOrder = null;\n         this.buySellPopup.hide();")
     anchor = "         FocusManager.instance.lockFocus(this.buySellPopup);"
     edit(anchor, anchor + "\n         this.focusQuantity();")
     for method in ("hideBuySellPopup()", "showFiltersPopup()", "showCompareMarketsPopup()",
-                   "setUIMode(param1:uint)", "setBartender(param1:Boolean)",
+                   "setUIMode(param1:uint)",
                    "setBlackMarket(param1:Boolean, param2:Boolean, param3:Boolean)"):
         anchor = f"      public function {method} : void\n      {{"
         edit(anchor, anchor + "\n         this.endQuantity(false);")

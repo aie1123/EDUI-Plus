@@ -47,7 +47,7 @@ const UIApplication={instance:{},communicationManager:{
     GetGenericParam(name){
        switch(name){
           case "EDUI-Plus.Search.PanelVersion": return keyboard.version;
-          case "EDUI-Plus.Search.Open":
+          case "EDUI-Plus.Search.OpenQuery":
              assert(!keyboard.active);
              return (keyboard.active=keyboard.available)?1:0;
           case "EDUI-Plus.Search.Read":
@@ -232,6 +232,39 @@ command(41);type("[wasd] abc-42 / #1");
 assert.equal(panel.searchInput.text,rows[1].label);
 assert.deepEqual(panel._dataProvider,[rows[1]]);
 command(27);returned();
+
+// A paste is a single edit even if it exceeds the per-frame keystroke budget.
+function paste(text){
+   keyboard.pending.push(512+text.length,...Array.from(text,c=>c.charCodeAt(0)));
+   frame();
+}
+start();
+type("K2");
+field.setSelection(1,1);
+paste("ali ");
+assert.equal(field.text,"KALI 2");
+assert.equal(field.caretIndex,5);
+assert.deepEqual(panel._dataProvider,[rows[0],rows[2]]);
+command(41);
+paste("");
+assert.equal(field.text,"KALI 2");
+paste("[wasd] abc-42 / #1");
+assert.deepEqual(panel._dataProvider,[rows[1]]);
+field.setSelection(1,5);
+paste("z".repeat(80));
+assert.equal(field.text,"["+"Z".repeat(66)+"] ABC-42 / #1");
+assert.equal(field.caretIndex,67);
+assert.equal(keyboard.pending.length,0);
+assert.equal(panel.focus,panel.searchInput);
+command(27);returned();
+
+start();
+paste("kali 2");
+assert.equal(keyboard.confirmed,1);
+assert.equal(panel.focus,panel.searchInput);
+keyboard.pending.push(515, 65, -1);
+frame();
+returned();
 
 start();type("kali");command(13);
 cleaned();assert.equal(panel.focus,panel.locationList);
